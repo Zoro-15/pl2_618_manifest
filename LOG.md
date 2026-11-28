@@ -312,3 +312,22 @@ bacon run 1 (`20261128T114006Z-bacon`, JOBS=6, GOGC=200): failed after
 Path-property deps are not covered by ALLOW_MISSING_DEPENDENCIES. Of
 the 142 dirgroups it lists, only that one is under a pruned dir. Fix:
 stop pruning test/vts-testcase (29 entries now).
+
+## 2026-11-28 — why the pre-analysis step takes 15-20 min every run
+
+The step before analysis (`soong_ui --dumpvar-mode`, finder) re-validates
+`out/.module_paths/files.db`, which lists 303,073 directories: the
+finder `Lstat`s each one and compares ModTime/Inode
+(`build/soong/finder/finder.go:1258` statDirAsync). Live: 16 soong_ui
+threads in `__bread_gfp`/`ntfs_lookup`, sda ~250 reads/s. 303k/250 is
+about 20 min, which matches bacon run 1 (11:40 start, bootstrap at
+11:42+15 min). Bootimage run 2, started right after run 1, did the same
+step in under 5 min: the inode/dentry cache was still warm. Soong
+analysis (~13 GB) evicts it, so the next run reads the NTFS MFT again.
+
+Candidates (not applied, running build must not see marker changes):
+- `vm.vfs_cache_pressure` 50 -> 10 during builds so inode/dentry caches
+  survive analysis (~a few hundred MB). Unverified that it survives.
+- Prune directory-heavy trees with few build files, e.g.
+  external/google-cloud-java (18,838 dirs, 2 Android.bp); needs a
+  dependency check first.
