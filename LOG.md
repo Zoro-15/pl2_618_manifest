@@ -370,3 +370,21 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
 
 - Device and vendor trees track the Evolution X `cnb` branch (Cinnamon Bun = Android 17), matching lineage-24.0: device/xiaomi/{tissot,msm8953-common} (local `ack-6.18` branched from `cnb`) and vendor/xiaomi/{tissot,msm8953-common} on `cnb`.
 - bacon run 3: Soong analysis finished 23:27 local (17:42 UTC), `2h8m23s real`; Kati done by 23:37 local, siso starting.
+
+## 2026-11-29 — bacon run 3: missing-dependency failure, prune list narrowed
+
+01:3x local: `FAILED: .../SystemUI/compose/core/PlatformComposeCore/.../manifest_fixer/AndroidManifest.xml`:
+`module PlatformComposeCore missing dependencies: PlatformMotionTestingComposeValues`
+(defined in platform_testing/libraries/motion/compose/values, pruned).
+siso kept running other steps after the failure.
+
+All missing deps in the Soong ninja files
+(`grep -hoE "module [^ ]+ missing dependencies: [^'$]+" out/soong/build.lineage_tissot.*ninja`):
+1,594 rules, 191 distinct missing modules (copy in logs/20261129-missing-deps.txt).
+Most are test/CTS/tradefed consumers that bacon never builds. Production or
+host-tool consumers found: PlatformComposeCore and mechanics-compose
+(PlatformMotionTestingComposeValues, platform_testing), protologtool-lib
+(jsonlib, cts/libs/json), otatools_package_dep_bins
+(mk_combined_img, device/generic/goldfish/build/tools).
+Change: keep platform_testing and device/generic/goldfish; prune cts
+children except libs and build. 36 entries. Needs a re-analysis.

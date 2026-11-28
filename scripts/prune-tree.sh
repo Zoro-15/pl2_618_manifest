@@ -29,8 +29,20 @@ TREE=${2:-/tmp/lineageos}
 # module types are used outside the pruned set must stay visible:
 # analysis then fails with 'unrecognized module type'.
 DIRS=(
-	cts
-	platform_testing
+	# cts/ minus libs and build: cts/libs/json provides jsonlib, which
+	# frameworks/base protologtool-lib (a host build tool) links.
+	cts/apps
+	cts/backported_fixes
+	cts/common
+	cts/development
+	cts/flags
+	cts/helpers
+	cts/hostsidetests
+	cts/suite
+	cts/tests
+	cts/tools
+	# platform_testing is kept: SystemUI's PlatformComposeCore and
+	# mechanics-compose need PlatformMotionTestingComposeValues from it.
 	# test/ minus app_compat and vts-testcase: test/app_compat/csuite defines
 	# the csuite_test module type that art/test and frameworks/base use, and
 	# trusty/vendor/google/aosp/scripts lists a dirgroup in
@@ -50,7 +62,7 @@ DIRS=(
 	device/google/sdv
 	device/google/atv
 	device/generic/car
-	device/generic/goldfish
+	# device/generic/goldfish is kept: otatools needs its mk_combined_img.
 	hardware/qcom-caf/sm8850
 	hardware/qcom-caf/sm8750
 	hardware/qcom-caf/sm8650
