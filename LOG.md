@@ -406,3 +406,24 @@ User asked to resync the source. Stopped the bacon build at ~01:54 local
   and reverted, so the sync can update build/soong. Reapply both after.
 Sync: `repo sync -c -j6 --no-tags --optimized-fetch --no-clone-bundle` in
 tmux `lossync`, log `logs/20261128T201011Z-repo-sync.log`.
+- repo sync result (02:07 local): tree updated (build/soong now 9e72ec23b
+  2026-11-21, manifest 913c6ba 2026-11-14). 15 projects failed with
+  "hooks is different ... --force-sync not enabled": the manifest moved
+  them from AOSP to LineageOS forks (external/aac, conscrypt, hplip,
+  libopenapv, selinux, tremolo, hardware/broadcom/wlan,
+  packages/apps/ManagedProvisioning, packages/modules/{IntentResolver,
+  NeuralNetworks,Profiling}, packages/services/Iwlan,
+  system/ca-certificates, system/gsid, trusty/user/base). All 15 were clean
+  with no local branches; `repo sync --force-sync <those 15>` finished
+  successfully.
+- Reapplied both build/soong patches (`git apply` clean).
+- Device/vendor trees (outside the manifest) fetched from Evolution X
+  `cnb`: upstream history was rewritten and carries new content
+  (tissot: hardware keys in vendor.prop, multi voice session; common:
+  XiaomiParts + Dirac; vendor common: Dirac blobs). vendor/xiaomi/
+  msm8953-common fast-forwarded to a775159. Rebased `ack-6.18` onto
+  origin/cnb; backups `ack-6.18-pre-cnb-20261129` in both device trees.
+  tissot: skipped the stale pre-rewrite copy of "Initialize for Evolution
+  X 12.3+" (a421cd0); resolved lineage_tissot.mk to keep only
+  `TARGET_BOOT_ANIMATION_RES := 1080`. New heads: tissot 20be6d7,
+  msm8953-common 55ce79d.
