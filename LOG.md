@@ -388,3 +388,5 @@ host-tool consumers found: PlatformComposeCore and mechanics-compose
 (mk_combined_img, device/generic/goldfish/build/tools).
 Change: keep platform_testing and device/generic/goldfish; prune cts
 children except libs and build. 36 entries. Needs a re-analysis.
+
+- 01:5x local: per the user, dropped pruning entirely (`prune-tree.sh undo`, 0 markers) for a genuine full build. build-probe then unsets ALLOW_MISSING_DEPENDENCIES. GOGC=200 kept, JOBS=10.
