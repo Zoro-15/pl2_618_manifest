@@ -1,0 +1,16 @@
+--- a/ui/build/soong.go
++++ b/ui/build/soong.go
+@@ -215,6 +215,13 @@
+ 
+ 	commonArgs = append(commonArgs, "-l", filepath.Join(pb.config.FileListDir(), "Android.bp.list"))
+ 	invocationEnv := make(map[string]string)
++	// soong_build runs with only invocationEnv, so a GOGC from the shell
++	// never reaches it. SOONG_BUILD_GOGC sets the Go GC target for it:
++	// on a machine whose analysis heap exceeds RAM, fewer GC cycles mean
++	// fewer full-heap scans through swap, at the cost of a larger peak.
++	if gogc := os.Getenv("SOONG_BUILD_GOGC"); gogc != "" {
++		invocationEnv["GOGC"] = gogc
++	}
+ 	if pb.debugPort != "" {
+ 		//debug mode
+ 		commonArgs = append(commonArgs, "--delve_listen", pb.debugPort,

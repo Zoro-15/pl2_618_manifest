@@ -68,6 +68,8 @@ progresses so later sessions can follow the history.
 |---|---|
 | `scripts/mount-tree.sh` | `sudo` it once per boot: bind-mounts the tree at `/tmp/lineageos` |
 | `scripts/stage-kernel.sh <run>` | Copy a status=0 `build-kernel.sh` run (image, modules, ramdisk firmware) into the tree |
-| `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n` |
+| `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=`; fixes the build env so re-analysis isn't triggered by accident |
+| `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong (`.find-ignore` markers); see LOG 2026-11-28 |
+| `patches/build-soong-SOONG_BUILD_GOGC.patch` | Lets `SOONG_BUILD_GOGC` set soong_build's GC target (`git -C build/soong apply`) |
 
 After rebuilding the kernel, re-run `stage-kernel.sh` with the new run name.

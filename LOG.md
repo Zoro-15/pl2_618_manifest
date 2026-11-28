@@ -209,3 +209,43 @@ had been in zram0 (10.9 GB stored in 1.4 GB).
 - ccache: `/usr/bin/ccache` installed, `~/.ccache` is 5.0/5.0 GB full
   (kernel builds), but the Lineage build does not use it:
   `USE_CCACHE`/`CCACHE_EXEC` are unset in `build-probe.sh`.
+
+## 2026-11-28 — speed-up tweaks prepared for the next run
+
+None of these are applied to the running build; each changes inputs
+Soong records, so they go in together before the next run.
+
+1. `scripts/prune-tree.sh apply|undo|status`: drops a `.find-ignore`
+   marker (Soong finder prune file, `build/soong/ui/build/finder.go:54`)
+   in 23 directories a tissot image never builds: cts, platform_testing,
+   test, cuttlefish/trout/sdv/atv, generic car/goldfish, the 10 other
+   `hardware/qcom-caf/sm*`/`sdm660` trees, hardware/nxp, hardware/st.
+   That removes 3,789 of 16,664 `Android.bp` files from the walk, parse
+   and analysis. Needs `ALLOW_MISSING_DEPENDENCIES=true`: Blueprint
+   then records deps on pruned modules as missing and fails only if one
+   is actually built (`build/blueprint/context.go:4578`). Risk: a module
+   tissot needs lives in a pruned dir -> build fails naming it; drop that
+   line and rerun. Expected gain: not measured.
+   Alternative not used: `PRODUCT_SOURCE_ROOT_DIRS += -<dir>` (Lineage
+   already uses it for `kernel/platform`), which skips parsing but the
+   finder still walks the HDD.
+2. `patches/build-soong-SOONG_BUILD_GOGC.patch`: soong_build is run via
+   `env -i $env` (`build/blueprint/bootstrap/bootstrap.go:174`) with only
+   `invocationEnv`, so shell `GOGC` never reaches it. The patch passes
+   `SOONG_BUILD_GOGC` through as `GOGC`. Checked `git apply --check`;
+   not applied. Plan: try 200 (fewer full-heap GC scans through swap,
+   larger peak). Expected gain: not measured.
+3. `build-probe.sh` now fixes the environment so re-analysis is not
+   triggered by accident: `SKIP_ABI_CHECKS=true` always,
+   `ALLOW_MISSING_DEPENDENCIES=true` when prune markers exist, ccache via
+   `CCACHE_DIR=...`, `SOONG_BUILD_GOGC` passthrough; it prints the env and
+   whether the GOGC patch is applied.
+4. I/O scheduler: `mq-deadline` set live on sda (not persistent).
+
+Filesystem: the tree is on NTFS (ntfs3) on USB. The analysis HDD reads
+are ntfs3 metadata (`__bread_gfp`, `ntfs_lookup`, `ntfs_readdir`), and
+ntfs3 reads directory index blocks one by one
+(https://lore.kernel.org/lkml/alpine.DEB.2.20.2109030047330.23375@tuxera.com/).
+No ntfs3-vs-ext4 benchmark for this workload was found; an ext4 gain is
+expected, not measured. Option without reformatting: an ext4 image file
+on "New Volume" (432 GB free), loop-mounted, tree copied in once.

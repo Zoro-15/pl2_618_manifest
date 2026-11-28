@@ -7,6 +7,15 @@
 #     target   default: nothing (Soong + Kati analysis only); e.g. bootimage
 #     variant  default: userdebug
 #   JOBS=n     parallel jobs for the compile phase (default 4: 16 GB RAM)
+#   SOONG_BUILD_GOGC=n   Go GC target for soong_build (needs
+#              patches/build-soong-SOONG_BUILD_GOGC.patch applied; else ignored)
+#   CCACHE_DIR=dir       enable ccache with this cache directory
+#
+# The build environment is fixed here and printed to the log. Soong records
+# the variables it reads and re-runs the whole analysis when any of them
+# changes, so keep these settings the same from run to run:
+#   SKIP_ABI_CHECKS=true                  always (skips ABI dump checks)
+#   ALLOW_MISSING_DEPENDENCIES=true       when prune-tree.sh markers are present
 #
 # Needs the tree mounted at /tmp/lineageos (sudo scripts/mount-tree.sh).
 # Writes logs/<UTC time>-<target>.log (build output) and
@@ -42,9 +51,23 @@ cd "$LOS"
 start=$(date +%s)
 (
 	set -e
+	export SKIP_ABI_CHECKS=true
+	if "$NOTES/scripts/prune-tree.sh" status "$LOS" >/dev/null 2>&1; then
+		export ALLOW_MISSING_DEPENDENCIES=true
+	else
+		unset ALLOW_MISSING_DEPENDENCIES
+	fi
+	if [ -n "${CCACHE_DIR:-}" ]; then
+		export USE_CCACHE=1 CCACHE_EXEC=/usr/bin/ccache CCACHE_DIR
+	else
+		unset USE_CCACHE CCACHE_EXEC
+	fi
+	[ -n "${SOONG_BUILD_GOGC:-}" ] && export SOONG_BUILD_GOGC
 	source build/envsetup.sh
 	breakfast tissot "$VARIANT"
 	echo "target=$TARGET variant=$VARIANT jobs=$JOBS"
+	echo "env: SKIP_ABI_CHECKS=${SKIP_ABI_CHECKS} ALLOW_MISSING_DEPENDENCIES=${ALLOW_MISSING_DEPENDENCIES:-} USE_CCACHE=${USE_CCACHE:-} CCACHE_DIR=${CCACHE_DIR:-} SOONG_BUILD_GOGC=${SOONG_BUILD_GOGC:-} BUILD_USERNAME=${BUILD_USERNAME:-$USER}"
+	grep -q SOONG_BUILD_GOGC build/soong/ui/build/soong.go && echo "gogc-patch: applied" || echo "gogc-patch: not applied"
 	m -j"$JOBS" --skip-soong-tests "$TARGET"
 ) > "$log" 2>&1
 rc=$?
