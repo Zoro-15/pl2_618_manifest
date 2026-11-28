@@ -345,3 +345,12 @@ Analysis time is mostly RAM (16 GB): the LineageOS 24 write-up's home
 machine took ~1 h 45 min of analysis with 31 GB resident.
 
 - bacon run 2 (`20261128T121609Z-bacon`, 29 pruned, GOGC=200, JOBS=6): Soong bootstrap+analysis finished 14:36 UTC, `2h2m24s real, 47m45s user, 1h1m50s system, 13254MB maxrss`; soong_build VSZ peaked ~43.5 GB, swap used ~21 GB. Bootimage run 1 (unpruned, default GC): analysis ~2 h 32 min. Kati next.
+
+- 14:55 UTC (20:40 local): soong_ui printed `ninja may be stuck` (no
+  `out/.ninja_log` update for 5+ min). siso was not stuck: its log
+  (`out/siso.android-build.nobody.log.INFO.*`) shows it digesting 8.4 GB
+  of Soong ninja files plus the 1.5 GB Kati one (`too slow local digest
+  ... 2m46s`), then `schedule: new: targets=4928307` at 20:34:47 local.
+  Afterwards: no child processes, siso RSS ~9.6 GB, sda ~184 reads/s at
+  ~2 MB/s, all from siso: stat/scan of the tree on the HDD before the
+  first step. siso has no `.siso_fs_state` yet on a first build.
