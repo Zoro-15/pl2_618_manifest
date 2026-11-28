@@ -369,3 +369,4 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
   `logs/<stamp>-bootstrap.ninja.before` for a diff next time.
 
 - Device and vendor trees track the Evolution X `cnb` branch (Cinnamon Bun = Android 17), matching lineage-24.0: device/xiaomi/{tissot,msm8953-common} (local `ack-6.18` branched from `cnb`) and vendor/xiaomi/{tissot,msm8953-common} on `cnb`.
+- bacon run 3: Soong analysis finished 23:27 local (17:42 UTC), `2h8m23s real`; Kati done by 23:37 local, siso starting.
