@@ -390,3 +390,19 @@ Change: keep platform_testing and device/generic/goldfish; prune cts
 children except libs and build. 36 entries. Needs a re-analysis.
 
 - 01:5x local: per the user, dropped pruning entirely (`prune-tree.sh undo`, 0 markers) for a genuine full build. build-probe then unsets ALLOW_MISSING_DEPENDENCIES. GOGC=200 kept, JOBS=10.
+
+## 2026-11-29 — repo sync before the next full build
+
+User asked to resync the source. Stopped the bacon build at ~01:54 local
+(still in dumpvars). Checked first:
+- No `.repo/local_manifests/`: device/xiaomi/{tissot,msm8953-common},
+  vendor/xiaomi/* and the `kernel/xiaomi/msm8953` symlink are outside the
+  manifest, so repo sync does not touch them.
+- Manifest checkout last updated `d4c6331 2026-10-09` (lineage-24.0).
+- build/soong had local changes: our GOGC patch plus an earlier
+  (October, pre-session) fix packaging vendor modules into system when
+  `VendorPath() == "system/vendor"` (android/packaging.go + a test).
+  Saved as `patches/build-soong-package-vendor-modules-in-system-vendor.patch`
+  and reverted, so the sync can update build/soong. Reapply both after.
+Sync: `repo sync -c -j6 --no-tags --optimized-fetch --no-clone-bundle` in
+tmux `lossync`, log `logs/20261128T201011Z-repo-sync.log`.
