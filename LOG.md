@@ -253,3 +253,30 @@ on "New Volume" (432 GB free), loop-mounted, tree copied in once.
 - 08:59 UTC: zram2 (32G zstd) is active, so swap totals 89 GB. soong_build at 2h08: 38.1 GB VSZ, 8.3 GB RSS; swap used 27.4 GB, 61.6 GB free; PSI some avg60 ~32%; MemAvailable briefly hit 0 with no OOM.
 
 - 09:28 UTC: Soong analysis finished ([100% 152/152] analyzing Android.bp files). soong_build ran 06:51 to ~09:23 UTC, about 2h32m; whole run 06:31 to now, about 2h53m. Next: Kati, then compile.
+
+## 2026-11-28 — first bootimage run: result
+
+`build-probe.sh bootimage`, started 06:31:32 UTC, JOBS=4:
+`#### failed to build some targets (03:18:14 (hh:mm:ss))`.
+
+| Phase | Time |
+|---|---|
+| product config / dumpvars (HDD scan) | 06:31 - 06:46, ~15 min |
+| Go tools rebuild | 06:47 - 06:51 |
+| Soong analysis | 06:51 - ~09:23, ~2 h 32 min; peak VSZ ~40 GB, swap used peak ~29 GB of 89 GB |
+| Kati | ~09:23 - ~09:32 |
+| compile | ~09:32 - ~09:50, stopped at [79% 8943/11317] |
+
+One failure:
+`hardware/qcom-caf/bootctrl/gpt-utils/recovery-ufs-bsg.cpp:37:10: fatal
+error: 'scsi/ufs/ioctl.h' file not found` (libgptutils.qti, recovery
+variant). `device/xiaomi/tissot/device.mk:35` set
+`QTI_GPT_UTILS USE_BSG_FRAMEWORK false` (03bb728, Michael Bestas, for
+the CAF 4.19 kernel, which exports `scsi/ufs/ioctl.h`). 6.18 exports
+`include/uapi/scsi/scsi_bsg_ufs.h` and `linux/bsg.h`, which the BSG
+path uses. Fix: device/xiaomi/tissot 51a9b8a reverts 03bb728 on
+`ack-6.18`. Changes a Soong config variable, so the next run re-analyses.
+
+Also: build-probe.sh was edited while that run was executing; bash read
+the changed file mid-run and printed `line 90: unexpected EOF`. The file
+itself passes `bash -n`. Do not edit the script while a run is using it.
