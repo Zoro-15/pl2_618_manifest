@@ -1,0 +1,129 @@
+# Log
+
+Newest entry last. Each entry says what was done, what was found (with the
+file or command it came from), and what is unverified.
+
+## 2026-11-28 — survey and decisions
+
+**Tree state.**
+- Source at `/run/media/kurision/New Volume/lineageos` on `/dev/sda2`
+  (NTFS, ntfs3, USB HDD): 636 GB, 205 GB used. `.repo` is 99 GB.
+- `.repo/manifests`: `lineage-24.0`, last commit 2026-10-09 "manifest:
+  Forks for Pixel CP3A changes"; platform `refs/tags/android-17.0.0_r1`.
+- Device trees are Evolution-X-Devices forks
+  (`device_xiaomi_msm8953-common` at `5321a99`, 2026-10-09).
+- `device/xiaomi/tissot/lineage_tissot.mk` is modified (Evo build type
+  and GApps lines removed), `.bak` present. `BUILD_TISSOT.md` in the tree
+  root describes that step.
+- `kernel/xiaomi/msm8953 -> /home/kurision/development/kernel/oc-test`,
+  and that path does not exist on this machine.
+- `tissot/init/fstab.qcom` is not installed; `device.mk:54-55` installs
+  `tissot/rootdir/etc/fstab.qcom` to vendor and to the first-stage ramdisk.
+
+**The 2026-10-17 build attempt** (`test-rom.log` in the tree root,
+`out/soong.log`). Soong bootstrap finished at 10:14 (`[99% 218/219] cp
+out/host/linux-x86/bin/soong_build`, log line 257). From 10:17:53 to
+12:55:04 the log holds only `memory stall` lines (43). No
+`build.lineage_tissot.ninja` was produced and nothing was compiled. The
+machine then had 16 GB RAM; the swap configuration at that time is
+unknown. Today: 15.4 GB zram + 15.4 GB swapfile on NVMe.
+
+**Why LineageOS 17 built and 24 did not:** RAM, not CPU. The Lineage
+wiki's build pages give 64 GB for lineage-21 and later
+(https://wiki.lineageos.org/devices/bramble/build/); low-RAM builders
+report success with SSD swap
+(https://dev.to/merinorus/building-android-roms-on-limited-ram-zram-vs-zswap-comparison-42jd).
+
+**Decision (user): kernel = 6.18 port, branch `6.18-lts`**, worktree
+`/home/kurision/development/kernel/ack-kgsl-618` (HEAD `19314234b509`).
+Move what the diag ramdisk does at runtime into the device tree and
+policy, and change things as the build and boots demand.
+
+**Kernel wiring found.**
+- Lineage `vendor/lineage/build/tasks/kernel.mk`: with the source present
+  and `TARGET_FORCE_PREBUILT_KERNEL` set, it uses `TARGET_PREBUILT_KERNEL`
+  and still generates headers from `TARGET_KERNEL_SOURCE`
+  (`generated_kernel_headers`, `vendor/lineage/build/soong/Android.bp:112`).
+  It refuses this on RELEASE/NIGHTLY/SNAPSHOT/EXPERIMENTAL build types only.
+- The port kernel needs Rust (`CONFIG_RUST=y` in
+  `porting/tools/kernel.config`), which the inline Lineage kernel build
+  does not handle, so the image is built by `porting/tools/build-kernel.sh`
+  and staged as a prebuilt.
+- Current port kernel output: `out/arch/arm64/boot/Image.gz-dtb`
+  (2026-11-22 21:07, 20.8 MB). Last packaged run: run618-87, status 0,
+  base ramdisk from `boot-run618-59.img`.
+- 6.18 `include/uapi` has `msm_kgsl.h`, `msm_mdp.h`, `msm_mdp_ext.h`,
+  `msm_ion.h`, `ion.h` and the camera `*-legacy.h` headers; it has no
+  `msm_audio.h` or `msm_ipa.h`. Unverified whether the HALs need them.
+
+**What the port's ramdisk changes at runtime** (read from
+`scripts/initramfs-diag/init.c` and `package-diag-boot.py`; the full
+mapping to device-tree changes is in `PLAN.md`):
+- Before policy load, bind-mounts read-only replacements over:
+  `/vendor/etc/fstab.qcom`, `/vendor/etc/selinux/vendor_file_contexts`,
+  `/vendor/build.prop` (USB controller), `/vendor/etc/ueventd.rc` (FRP
+  `config` path), `/system/etc/init/flags_health_check.rc`,
+  `/vendor/etc/init/qcrild.rc` (qrtr-ns override), and every prop file
+  (debuggable).
+- Creates `/dev/block/bootdevice` and a legacy `platform/soc/7824900.sdhci`
+  link.
+- Loads modules from `/ack-modules` in `load-order` order.
+- Starts the MSS remoteproc (`mba`) after the modem mount and rmt_storage.
+- Relabels per-device `wakeup` sysfs dirs and the kgsl attributes.
+- Diff of the port's fstab against `tissot/rootdir/etc/fstab.qcom`:
+  ext4 `/data` line with `formattable` removed; modem `dmask=227,fmask=337`
+  -> `222,333`.
+- Diff of the port's vendor contexts against the stock ones: `soc/...sdhci`
+  sysfs and block regexes rewritten to `soc@0/...`. Lines 678-726 also
+  differ; not yet read.
+
+**Open:** run the Soong analysis probe; stage the kernel; start the
+device-tree edits in `PLAN.md` order 1-3.
+
+## 2026-11-28 — kernel wiring and first device-tree pass
+
+**Kernel staged.** `scripts/stage-kernel.sh usb-resume-fix` copied the
+newest status=0 build (`kdir-usb-resume-fix/Image.gz-dtb`,
+`modules-usb-resume-fix/`, 15 modules) into
+`device/xiaomi/tissot-kernel/`, plus the 33 files of the boot ramdisk's
+`/lib/firmware` from `boot-run618-87.img` (ADSP, Venus, WCNSS, WLAN NV).
+`STAGED` records the hashes. Unverified which of usb-resume-fix or
+run618-87 is on the phone now.
+
+**`kernel/xiaomi/msm8953`** now links to
+`/home/kurision/development/kernel/ack-kgsl-618`.
+
+**Device-tree commits** (local branch `ack-6.18`, not pushed):
+- `device/xiaomi/tissot`: `fc082c6` drop Evo build type/GApps;
+  `09d0155` use the 6.18 kernel (BoardConfig/device.mk includes, fstab).
+- `device/xiaomi/msm8953-common`: `9b4903b` cmdline, soc@0 paths,
+  USB controller, qrtr-ns NET_ADMIN, early-init modprobe, MSS start
+  service (`init.qcom.mss.sh`), sepolicy from `port-genfs-kgsl.cil`.
+
+**Choices and their basis.**
+- `/dev/block/bootdevice` comes from `init.target.rc` (`on fs`: wait on
+  `platform/soc/${ro.boot.bootdevice}`, then symlink). Changed to `soc@0`.
+  That is the wait the port's guard satisfied with its legacy symlink.
+- `androidboot.force_normal_boot=1` copied from the working port cmdline.
+  Reason given in the commit (the bootloader's `skip_initramfs` is not
+  handled by ACK) is inferred, not checked against the bootloader.
+- `mdss_mdp_cold_boot=1`: early_param in
+  `drivers/video/fbdev/msm/mdss_mdp.c:2920`; on the working port cmdline.
+- Modules load from `/vendor/lib/modules` at `early-init` via
+  `vendor_modprobe` (`modprobe -a` reads `modules.load`,
+  `system/core/toolbox/modprobe.cpp:51`). The port loaded them from the
+  ramdisk before Android init; later loading is unverified for audio.
+- MSS: `qcom_q6v5_mss.c:2082` sets `auto_boot = false`. The new script
+  writes `start` to `/sys/devices/platform/soc@0/4080000.remoteproc/remoteproc/remoteproc*/state`
+  (node `remoteproc@4080000` in `msm8953.dtsi:1493`), labelled with a new
+  type `sysfs_mss_remoteproc`, run as `qti_init_shell`.
+
+**Not done yet:** `vendor.usb.device=7000000.ssusb` left as is (check
+what reads it); the rest of `genfs_contexts` still has 4.19 `soc/` paths;
+the port's vendor-contexts diff lines 678-726 unread; dataqti and
+flags_health_check workarounds not carried; CAF audio uapi headers live in
+`sound/soc/msm/caf-include/` in the 6.18 tree and are not exported by
+`headers_install`, so the audio HAL may fail to build.
+
+**Next:** mount the tree (`sudo scripts/mount-tree.sh`) and run
+`scripts/analysis-probe.sh`.

@@ -1,0 +1,73 @@
+# LineageOS 24 for tissot on the 6.18 port kernel
+
+Start here in a new session. This directory is the working record for
+building LineageOS 24.0 (Android 17) for the Xiaomi Mi A1 (`tissot`) with
+the android17-6.18 port kernel, and for moving what the port's diagnostic
+ramdisk does at runtime into the ROM's device tree and SELinux policy.
+
+| File | What it holds |
+|---|---|
+| `README.md` | This file: locations, current state, how to resume |
+| `PLAN.md` | The integration plan: every runtime change the port's `/init` makes, and where it goes in the device tree |
+| `LOG.md` | Dated log of what was done, found and decided, with evidence |
+| `scripts/` | The tools used here (mount, build probes, kernel staging) |
+| `logs/` | Build logs and probes (gitignored) |
+
+This is a local Git repository with no remote. Commit to it as work
+progresses so later sessions can follow the history.
+
+## Locations
+
+| What | Where |
+|---|---|
+| LineageOS source | `/run/media/kurision/New Volume/lineageos` (external USB HDD, NTFS via ntfs3, label "New Volume") |
+| Build path (no spaces) | `/tmp/lineageos`, a bind mount of the above; `scripts/mount-tree.sh` |
+| Manifest | `lineage-24.0`, platform tag `android-17.0.0_r1` |
+| Device trees | `device/xiaomi/{tissot,msm8953-common}`, from Evolution-X-Devices (not LineageOS) |
+| Vendor blobs | `vendor/xiaomi/{tissot,msm8953-common}` |
+| Kernel source (target) | `/home/kurision/development/kernel/ack-kgsl-618`, branch `6.18-lts` |
+| Kernel build recipe | `porting/tools/build-kernel.sh` in that repo; outputs in its `out/` |
+| Port's diag ramdisk init | `scripts/initramfs-diag/init.c` in the kernel repo |
+| Port's SELinux fragment | `porting/policy/port-genfs-kgsl.cil` in the kernel repo |
+| Latest port boot image | `porting/artifacts/snapshot60/boot-run618-87.img` (base ramdisk from `boot-run618-59.img`) |
+
+## Current state (2026-11-28)
+
+- Source is synced (205 GB used, 432 GB free on the HDD). Not verified that
+  every project synced cleanly.
+- `lineage_tissot.mk` has the Evolution X build-type and GApps lines
+  removed (backup `lineage_tissot.mk.bak`).
+- `kernel/xiaomi/msm8953` links to the 6.18 port repo. The kernel image,
+  modules and ramdisk firmware are staged in `device/xiaomi/tissot-kernel/`
+  by `scripts/stage-kernel.sh` (see its `STAGED` file).
+- Device-tree changes are on branch `ack-6.18` in `device/xiaomi/tissot`
+  and `device/xiaomi/msm8953-common`; `PLAN.md` tracks each item.
+- No build has completed. The 2026-10-17 attempt stalled in Soong analysis
+  under memory pressure (see `LOG.md`).
+- Decision: kernel is the 6.18 port (`6.18-lts`), used as a prebuilt
+  image plus modules, with headers generated from the 6.18 source.
+
+## Host constraints
+
+- i7-9750H, 6 cores / 12 threads, 16 GB RAM.
+- Swap: 15.4 GB zram + 15.4 GB swapfile on NVMe (`/swap/swapfile`).
+- Root filesystem has about 36 GB free, so the tree and `out/` stay on the HDD.
+- Soong analysis of Android 17 needs well over 16 GB; expect it to swap.
+  The HDD makes cache misses expensive once RAM is full.
+
+## Resuming
+
+1. Read `LOG.md` from the bottom up to the last entry.
+2. Read `PLAN.md` for the open items.
+3. Mount the tree: `sudo scripts/mount-tree.sh` (needs a password; run it yourself).
+4. Run builds from `/tmp/lineageos` only.
+
+## Scripts
+
+| Script | Use |
+|---|---|
+| `scripts/mount-tree.sh` | `sudo` it once per boot: bind-mounts the tree at `/tmp/lineageos` |
+| `scripts/stage-kernel.sh <run>` | Copy a status=0 `build-kernel.sh` run (image, modules, ramdisk firmware) into the tree |
+| `scripts/analysis-probe.sh` | Run `m nothing` (analysis only) with memory-pressure sampling into `logs/` |
+
+After rebuilding the kernel, re-run `stage-kernel.sh` with the new run name.
