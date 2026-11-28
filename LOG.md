@@ -249,3 +249,5 @@ ntfs3 reads directory index blocks one by one
 No ntfs3-vs-ext4 benchmark for this workload was found; an ext4 gain is
 expected, not measured. Option without reformatting: an ext4 image file
 on "New Volume" (432 GB free), loop-mounted, tree copied in once.
+
+- 08:59 UTC: zram2 (32G zstd) is active, so swap totals 89 GB. soong_build at 2h08: 38.1 GB VSZ, 8.3 GB RSS; swap used 27.4 GB, 61.6 GB free; PSI some avg60 ~32%; MemAvailable briefly hit 0 with no OOM.
