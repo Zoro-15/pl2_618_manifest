@@ -356,3 +356,14 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
   first step. siso has no `.siso_fs_state` yet on a first build.
 - 15:08 UTC: compile started: `[  0% 194/226643]`, 226,643 steps (bootimage was 11,317).
 - 15:19 UTC: stopped bacon run 2 with Ctrl-C at ~1,500/226,547 steps (6 jobs: CPU ~40% busy, 38% idle, 18% iowait); restarting with JOBS=10.
+
+- bacon run 3 (`20261128T151912Z-bacon`, JOBS=10), started 15:19 UTC:
+  Soong re-analysed although only the job count changed. siso's bootstrap
+  log (`out/bootstrap/siso.*INFO.20261128-211914.1`): `invalidate
+  "/tmp/lineageos/out/soong/bootstrap.ninja": state:18:18:15 disk:21:19:06`
+  (local), `invalidate:148`, then Go package inputs (`cc.a.embedcfg`,
+  `gob_gen`) dirty -> soong_build relinked -> full analysis. The job count
+  is passed only on siso's command line (`build/soong/ui/build/soong.go:678,
+  701`), not written into bootstrap.ninja. Cause not found; the previous
+  bootstrap.ninja was not kept. build-probe.sh now saves it as
+  `logs/<stamp>-bootstrap.ninja.before` for a diff next time.

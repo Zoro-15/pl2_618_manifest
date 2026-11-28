@@ -48,6 +48,9 @@ sampler=$!
 trap 'kill $sampler 2>/dev/null' EXIT
 
 cd "$LOS"
+# Keep the previous bootstrap.ninja: if the next run rebuilds soong_build and
+# re-analyses unexpectedly, diff this copy against the new one.
+[ -f out/soong/bootstrap.ninja ] && cp -p out/soong/bootstrap.ninja "$NOTES/logs/$stamp-bootstrap.ninja.before"
 start=$(date +%s)
 (
 	set -e
