@@ -146,3 +146,29 @@ Log `logs/20261128T063132Z-bootimage.log`, memory `...-bootimage-mem.log`.
 - Bottleneck observed: HDD random reads (NTFS over USB), then RAM.
   Candidates if this is too slow: move the tree (or `out/`) to NVMe, or
   reformat the HDD partition as ext4. Not decided.
+
+## 2026-11-28 — low-RAM build tuning research
+
+Sources: merinorus zram/zswap benchmark of the Soong step on LineageOS 21
+(https://www.merinorus.com/blog/building-android-roms-limited-ram-zram-zswap-comparison/),
+AOSP tips (https://fosson.top/aosp/tips-and-tricks/build/reducing-ram-needs),
+low-RAM gist (https://gist.github.com/verNANDo57/9c14d529d91e79f3b42fa6bd7b9eba85).
+
+- merinorus, `m nothing` on a 12 GB-limited machine: no zram 2:00:37,
+  24 GB lz4 zram 18:49, 40 GB lz4 zram 15:01, 40 GB zstd 19:08. Soong
+  analysis needs about 30 GB RAM+swap for Android 14 and does not depend
+  on -j. Uses vm.page-cluster=0.
+- This host already has: zstd zram sized = RAM (15.4 GB,
+  `/usr/lib/systemd/zram-generator.conf.d/90-omarchy.conf`, priority 100),
+  vm.swappiness=150, vm.page-cluster=0, vm.vfs_cache_pressure=50, zswap off,
+  swapfile on LUKS btrfs at priority 0.
+- Observed during this build: zram 11.1 GB stored in 1.4 GB (about 8:1),
+  so a larger zram costs little RAM and keeps pages off the LUKS swapfile.
+- `WITHOUT_CHECK_API=true`: in this tree `droiddoc.go:195` errors out when
+  stubs are built from text (`BuildFromTextStub`) unless
+  `BUILD_FROM_SOURCE_STUB=true`, which the code itself says is slower. Not
+  adopted.
+- `SKIP_ABI_CHECKS=true` is honoured (`build/soong/cc/sabi.go:261`); it
+  skips the ABI dump checks in the compile phase, not analysis.
+- The measured bottleneck here is the USB HDD (100% busy, ~125-270
+  random reads/s), which none of these sources address.
