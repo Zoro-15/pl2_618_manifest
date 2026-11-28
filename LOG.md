@@ -181,3 +181,31 @@ Not persistent; the permanent drop-in
 `/etc/systemd/zram-generator.conf.d/99-build.conf` (`zram-size = ram * 2.5`)
 was not created. At that point the disk swapfile held 0 B: all swap so far
 had been in zram0 (10.9 GB stored in 1.4 GB).
+
+## 2026-11-28 — scheduler switch, memory ceiling, ccache
+
+- User switched `sda` from `kyber` to `mq-deadline` at about 08:19 UTC.
+  Measured after: 105-116 reads/s, still 100% busy; the workload had
+  moved to `ntfs_readdir` at the same time, so the before/after numbers
+  (172 reads/s before) are not comparable. Effect unproven.
+- I/O breakdown at ~90 min of analysis: HDD 172 reads/s (~5 KB, NTFS
+  metadata: `__bread_gfp`, `ntfs_lookup`, `ntfs_readdir`), zram 18,500
+  reads/s, 255 GB swapped in so far. The Go GC re-scanning a heap larger
+  than RAM is the likely cause of the swap churn (inference). GC is at Go
+  defaults: Blueprint only calls `debug.SetGCPercent(-1)` with `--nogc`
+  (`build/blueprint/bootstrap/command.go:73`), and `soong_build` gets
+  only `invocationEnv` (`build/soong/ui/build/soong.go:216`), so a shell
+  `GOGC` does not reach it.
+- Memory ceiling, from a LineageOS 24.0 build write-up
+  (https://dev.to/aws-builders/rent-the-cores-keep-the-phone-building-lineageos-24-on-ec2-and-iterating-at-home-4pmc):
+  on an i7-3770 home machine, Soong analysis "held 31 GB resident with 44
+  GB of swap in use at the peak and took about 1 h 45 min"; their rule:
+  "at least 75 GB of RAM for analysis". Re-analysis triggers: a different
+  BUILD_USERNAME, a different absolute tree path (Kati graph), any .bp/.mk
+  change.
+- Our capacity then: 15.4 GB RAM + zram0 15.4 GB + zram1 24 GB + swapfile
+  15.4 GB. zram costs ~1/8 of its data in RAM here. Probably short of a
+  75 GB peak; recommended a third zram device.
+- ccache: `/usr/bin/ccache` installed, `~/.ccache` is 5.0/5.0 GB full
+  (kernel builds), but the Lineage build does not use it:
+  `USE_CCACHE`/`CCACHE_EXEC` are unset in `build-probe.sh`.
