@@ -427,3 +427,4 @@ tmux `lossync`, log `logs/20261128T201011Z-repo-sync.log`.
   X 12.3+" (a421cd0); resolved lineage_tissot.mk to keep only
   `TARGET_BOOT_ANIMATION_RES := 1080`. New heads: tissot 20be6d7,
   msm8953-common 55ce79d.
+- post-sync full build (`20261128T202645Z-bacon`, no pruning, GOGC=200, JOBS=10): Soong bootstrap+analysis finished 05:09 local, `2h46m41s real`; soong_build VSZ peak ~40.6 GB, swap peak ~30 GB, PSI some avg60 ~31%. Pruned run 3 was 2h8m. Kati next.
