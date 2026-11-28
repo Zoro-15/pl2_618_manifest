@@ -172,3 +172,12 @@ low-RAM gist (https://gist.github.com/verNANDo57/9c14d529d91e79f3b42fa6bd7b9eba8
   skips the ABI dump checks in the compile phase, not analysis.
 - The measured bottleneck here is the USB HDD (100% busy, ~125-270
   random reads/s), which none of these sources address.
+
+## 2026-11-28 — zram enlarged (live)
+
+User added a second zram device during the build (07:56 UTC):
+`/dev/zram1` 24 GB zstd, priority 100, alongside `/dev/zram0` 15.4 GB.
+Not persistent; the permanent drop-in
+`/etc/systemd/zram-generator.conf.d/99-build.conf` (`zram-size = ram * 2.5`)
+was not created. At that point the disk swapfile held 0 B: all swap so far
+had been in zram0 (10.9 GB stored in 1.4 GB).
