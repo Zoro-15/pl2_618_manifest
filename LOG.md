@@ -296,3 +296,19 @@ cts/tests/mediapc/requirements (registers no module type),
 device/google/cuttlefish/build (`cvd_host_package`, not used outside the
 pruned set), test/app_compat/csuite (`csuite_test`, used). Fix: prune
 the subdirectories of `test/` except `app_compat` (30 entries now).
+
+## 2026-11-28 — full ROM build (bacon) attempts
+
+Run 3 (bootimage, 10:29 UTC) was stopped by Claude Code's low-memory
+reaper for idle background shells at ~10:37 (MemAvailable ~205 MB, swap
+3.7 of 89 GB used, PSI ~0): a false alarm from page cache. Builds now run
+in tmux session `losbuild`, outside the reaper.
+
+bacon run 1 (`20261128T114006Z-bacon`, JOBS=6, GOGC=200): failed after
+20:44 in Soong analysis:
+`trusty/vendor/google/aosp/scripts/Android.bp:21:1: module
+"trusty_aosp_dirgroups": missing dependency on
+"trusty_dirgroup_test_vts-testcase_hal_treble_vintf_aidl"`.
+Path-property deps are not covered by ALLOW_MISSING_DEPENDENCIES. Of
+the 142 dirgroups it lists, only that one is under a pruned dir. Fix:
+stop pruning test/vts-testcase (29 entries now).

@@ -31,8 +31,11 @@ TREE=${2:-/tmp/lineageos}
 DIRS=(
 	cts
 	platform_testing
-	# test/ minus app_compat: test/app_compat/csuite defines the csuite_test
-	# module type that art/test and frameworks/base use.
+	# test/ minus app_compat and vts-testcase: test/app_compat/csuite defines
+	# the csuite_test module type that art/test and frameworks/base use, and
+	# trusty/vendor/google/aosp/scripts lists a dirgroup in
+	# test/vts-testcase/hal/treble/vintf/aidl (a path dependency, which
+	# ALLOW_MISSING_DEPENDENCIES does not cover).
 	test/catbox
 	test/cts-root
 	test/dittosuite
@@ -40,7 +43,6 @@ DIRS=(
 	test/robolectric-extensions
 	test/suite_harness
 	test/vts
-	test/vts-testcase
 	device/google/cuttlefish
 	device/google/cuttlefish_vmm
 	device/google/cuttlefish_prebuilts
