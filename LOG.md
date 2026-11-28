@@ -127,3 +127,22 @@ flags_health_check workarounds not carried; CAF audio uapi headers live in
 
 **Next:** mount the tree (`sudo scripts/mount-tree.sh`) and run
 `scripts/analysis-probe.sh`.
+
+## 2026-11-28 — first bootimage build (in progress)
+
+`scripts/build-probe.sh bootimage` (userdebug, `-j4`), started 06:31:32 UTC.
+Log `logs/20261128T063132Z-bootimage.log`, memory `...-bootimage-mem.log`.
+
+- 06:31-06:46 (15 min): `breakfast` / product config. Nearly all of it
+  was the source-tree file scan (`out/.module_paths/files.db`): USB HDD
+  100% busy at ~270 random reads/s, ~1 MB/s; 24 `soong_ui` threads in
+  `__bread_gfp`. No memory pressure.
+- 06:47-06:51: Blueprint bootstrap and rebuild of the Soong Go tools
+  (153 steps).
+- 06:51-: `soong_build` analysis. At 60 min: RSS 12.4 GB, swap 9.8 GB,
+  PSI memory `some` avg300 about 6%, 14 `memory stall` lines so far
+  (October: 43 in 2 h 40 min with no progress). CPU about 45-80% of one
+  core; the HDD stays 100% busy because the page cache is squeezed out.
+- Bottleneck observed: HDD random reads (NTFS over USB), then RAM.
+  Candidates if this is too slow: move the tree (or `out/`) to NVMe, or
+  reformat the HDD partition as ext4. Not decided.
