@@ -355,3 +355,4 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
   ~2 MB/s, all from siso: stat/scan of the tree on the HDD before the
   first step. siso has no `.siso_fs_state` yet on a first build.
 - 15:08 UTC: compile started: `[  0% 194/226643]`, 226,643 steps (bootimage was 11,317).
+- 15:19 UTC: stopped bacon run 2 with Ctrl-C at ~1,500/226,547 steps (6 jobs: CPU ~40% busy, 38% idle, 18% iowait); restarting with JOBS=10.
