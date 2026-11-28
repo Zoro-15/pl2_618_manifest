@@ -280,3 +280,19 @@ path uses. Fix: device/xiaomi/tissot 51a9b8a reverts 03bb728 on
 Also: build-probe.sh was edited while that run was executing; bash read
 the changed file mid-run and printed `line 90: unexpected EOF`. The file
 itself passes `bash -n`. Do not edit the script while a run is using it.
+
+## 2026-11-28 — run 2 (pruned + GOGC=200): parse failure, prune list fixed
+
+Run 2 (`20261128T100712Z-bootimage`): env line confirmed
+`SOONG_BUILD_GOGC=200`, `ALLOW_MISSING_DEPENDENCIES=true`, patch applied.
+Failed after 04:53 total (product config was fast now; first run took
+~15 min for the same step):
+`art/test/Android.bp:1464:1: unrecognized module type "csuite_test"`
+(also `frameworks/base/libs/WindowManager/Shell/tests/flicker/pip`).
+`csuite_test` is registered by the Soong plugin in
+`test/app_compat/csuite/tools/csuite_test`, which `test` pruned.
+Checked every pruned dir for `bootstrap_go_package`/`blueprint_go_binary`:
+cts/tests/mediapc/requirements (registers no module type),
+device/google/cuttlefish/build (`cvd_host_package`, not used outside the
+pruned set), test/app_compat/csuite (`csuite_test`, used). Fix: prune
+the subdirectories of `test/` except `app_compat` (30 entries now).

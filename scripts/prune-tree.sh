@@ -25,10 +25,22 @@ TREE=${2:-/tmp/lineageos}
 [ -d "$TREE/build/soong" ] || { echo "error: no tree at $TREE" >&2; exit 1; }
 
 # One directory per line. Keep in sync with LOG.md when changed.
+# A directory that defines a Soong plugin (bootstrap_go_package) whose
+# module types are used outside the pruned set must stay visible:
+# analysis then fails with 'unrecognized module type'.
 DIRS=(
 	cts
 	platform_testing
-	test
+	# test/ minus app_compat: test/app_compat/csuite defines the csuite_test
+	# module type that art/test and frameworks/base use.
+	test/catbox
+	test/cts-root
+	test/dittosuite
+	test/mlts
+	test/robolectric-extensions
+	test/suite_harness
+	test/vts
+	test/vts-testcase
 	device/google/cuttlefish
 	device/google/cuttlefish_vmm
 	device/google/cuttlefish_prebuilts
