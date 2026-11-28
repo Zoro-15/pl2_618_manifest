@@ -331,3 +331,15 @@ Candidates (not applied, running build must not see marker changes):
 - Prune directory-heavy trees with few build files, e.g.
   external/google-cloud-java (18,838 dirs, 2 Android.bp); needs a
   dependency check first.
+
+## 2026-11-28 — the HDD
+
+`TOSHIBA MQ01ABD100V`: 1 TB 2.5-inch, 5400 rpm, 8-16 MB cache, 5.55 ms
+average latency (Toshiba MQ01ABD-V series; Farnell datasheet), about
+100 random IOPS by latency. On USB 3 at 5000 Mb/s with UAS, so the
+link is not the limit. Measured ~170-250 reads/s during the finder and
+analysis (NCQ/merged metadata reads), lifetime average 115 ms per read
+including queueing. The drive is working at its ceiling; a 7200 rpm
+desktop disk would be perhaps 1.5-2x, an SSD orders of magnitude.
+Analysis time is mostly RAM (16 GB): the LineageOS 24 write-up's home
+machine took ~1 h 45 min of analysis with 31 GB resident.
