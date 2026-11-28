@@ -343,3 +343,5 @@ including queueing. The drive is working at its ceiling; a 7200 rpm
 desktop disk would be perhaps 1.5-2x, an SSD orders of magnitude.
 Analysis time is mostly RAM (16 GB): the LineageOS 24 write-up's home
 machine took ~1 h 45 min of analysis with 31 GB resident.
+
+- bacon run 2 (`20261128T121609Z-bacon`, 29 pruned, GOGC=200, JOBS=6): Soong bootstrap+analysis finished 14:36 UTC, `2h2m24s real, 47m45s user, 1h1m50s system, 13254MB maxrss`; soong_build VSZ peaked ~43.5 GB, swap used ~21 GB. Bootimage run 1 (unpruned, default GC): analysis ~2 h 32 min. Kati next.
