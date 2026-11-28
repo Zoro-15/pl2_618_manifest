@@ -354,3 +354,4 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
   Afterwards: no child processes, siso RSS ~9.6 GB, sda ~184 reads/s at
   ~2 MB/s, all from siso: stat/scan of the tree on the HDD before the
   first step. siso has no `.siso_fs_state` yet on a first build.
+- 15:08 UTC: compile started: `[  0% 194/226643]`, 226,643 steps (bootimage was 11,317).
