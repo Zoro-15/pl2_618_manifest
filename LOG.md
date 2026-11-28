@@ -251,3 +251,5 @@ expected, not measured. Option without reformatting: an ext4 image file
 on "New Volume" (432 GB free), loop-mounted, tree copied in once.
 
 - 08:59 UTC: zram2 (32G zstd) is active, so swap totals 89 GB. soong_build at 2h08: 38.1 GB VSZ, 8.3 GB RSS; swap used 27.4 GB, 61.6 GB free; PSI some avg60 ~32%; MemAvailable briefly hit 0 with no OOM.
+
+- 09:28 UTC: Soong analysis finished ([100% 152/152] analyzing Android.bp files). soong_build ran 06:51 to ~09:23 UTC, about 2h32m; whole run 06:31 to now, about 2h53m. Next: Kati, then compile.
