@@ -68,6 +68,6 @@ progresses so later sessions can follow the history.
 |---|---|
 | `scripts/mount-tree.sh` | `sudo` it once per boot: bind-mounts the tree at `/tmp/lineageos` |
 | `scripts/stage-kernel.sh <run>` | Copy a status=0 `build-kernel.sh` run (image, modules, ramdisk firmware) into the tree |
-| `scripts/analysis-probe.sh` | Run `m nothing` (analysis only) with memory-pressure sampling into `logs/` |
+| `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n` |
 
 After rebuilding the kernel, re-run `stage-kernel.sh` with the new run name.

@@ -1,26 +1,29 @@
 #!/usr/bin/env bash
 #
-# Run the build's analysis phase only (Soong + Kati, `m nothing`) for
-# lineage_tissot and sample memory pressure alongside it. This answers
-# "does the build graph fit on this machine" before committing hours to a
-# full build.
+# Build one target for lineage_tissot, timed, with memory pressure sampled
+# alongside it.
 #
-#   usage: analysis-probe.sh [variant]      (default: userdebug)
+#   usage: build-probe.sh [target] [variant]
+#     target   default: nothing (Soong + Kati analysis only); e.g. bootimage
+#     variant  default: userdebug
+#   JOBS=n     parallel jobs for the compile phase (default 4: 16 GB RAM)
 #
 # Needs the tree mounted at /tmp/lineageos (sudo scripts/mount-tree.sh).
-# Writes logs/<UTC time>-analysis.log (build output) and
-# logs/<UTC time>-analysis-mem.log (every 30 s: MemAvailable, swap used,
+# Writes logs/<UTC time>-<target>.log (build output) and
+# logs/<UTC time>-<target>-mem.log (every 30 s: MemAvailable, swap used,
 # /proc/pressure/memory).
 set -uo pipefail
 
 NOTES=$(cd "$(dirname "$0")/.." && pwd)
 LOS=/tmp/lineageos
-VARIANT=${1:-userdebug}
+TARGET=${1:-nothing}
+VARIANT=${2:-userdebug}
+JOBS=${JOBS:-4}
 findmnt -n "$LOS" >/dev/null || { echo "error: $LOS is not mounted; run sudo scripts/mount-tree.sh" >&2; exit 1; }
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-log=$NOTES/logs/$stamp-analysis.log
-mem=$NOTES/logs/$stamp-analysis-mem.log
+log=$NOTES/logs/$stamp-$TARGET.log
+mem=$NOTES/logs/$stamp-$TARGET-mem.log
 mkdir -p "$NOTES/logs"
 
 (
@@ -41,7 +44,8 @@ start=$(date +%s)
 	set -e
 	source build/envsetup.sh
 	breakfast tissot "$VARIANT"
-	m --skip-soong-tests nothing
+	echo "target=$TARGET variant=$VARIANT jobs=$JOBS"
+	m -j"$JOBS" --skip-soong-tests "$TARGET"
 ) > "$log" 2>&1
 rc=$?
 echo "rc=$rc elapsed=$(( $(date +%s) - start ))s" | tee -a "$log"
