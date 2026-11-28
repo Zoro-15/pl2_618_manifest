@@ -367,3 +367,5 @@ machine took ~1 h 45 min of analysis with 31 GB resident.
   701`), not written into bootstrap.ninja. Cause not found; the previous
   bootstrap.ninja was not kept. build-probe.sh now saves it as
   `logs/<stamp>-bootstrap.ninja.before` for a diff next time.
+
+- Device and vendor trees track the Evolution X `cnb` branch (Cinnamon Bun = Android 17), matching lineage-24.0: device/xiaomi/{tissot,msm8953-common} (local `ack-6.18` branched from `cnb`) and vendor/xiaomi/{tissot,msm8953-common} on `cnb`.
