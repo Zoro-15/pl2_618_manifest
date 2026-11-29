@@ -429,3 +429,4 @@ tmux `lossync`, log `logs/20261128T201011Z-repo-sync.log`.
   msm8953-common 55ce79d.
 - post-sync full build (`20261128T202645Z-bacon`, no pruning, GOGC=200, JOBS=10): Soong bootstrap+analysis finished 05:09 local, `2h46m41s real`; soong_build VSZ peak ~40.6 GB, swap peak ~30 GB, PSI some avg60 ~31%. Pruned run 3 was 2h8m. Kati next.
 - 05:50 local: post-sync compile started, 226,299 steps.
+- 08:08 local: compile 10% (22,532/225,320), ~2.9 steps/s since 05:50.
