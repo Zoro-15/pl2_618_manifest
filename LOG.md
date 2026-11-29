@@ -450,3 +450,4 @@ User chose: out/ on an ext4 image file (not a partition).
   (~23 GB, deletable).
 - scripts/mount-tree.sh now also loop-mounts the image at
   /tmp/lineageos/out (noatime).
+- mkfs on the image was slow (~80 MB/s, in-kernel writes, mkfs wchar 4 KB): ntfs3 zero-fills a file up to any written offset (NTFS valid data length), and mke2fs writes backup superblocks across the whole 300 GB, so the full file is zero-written once. First run (with discard) killed at ~100 GB; rerun with nodiscard,lazy_itable_init=1 does the same fill. One-time cost, ~1 h.
