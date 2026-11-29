@@ -430,3 +430,23 @@ tmux `lossync`, log `logs/20261128T201011Z-repo-sync.log`.
 - post-sync full build (`20261128T202645Z-bacon`, no pruning, GOGC=200, JOBS=10): Soong bootstrap+analysis finished 05:09 local, `2h46m41s real`; soong_build VSZ peak ~40.6 GB, swap peak ~30 GB, PSI some avg60 ~31%. Pruned run 3 was 2h8m. Kati next.
 - 05:50 local: post-sync compile started, 226,299 steps.
 - 08:08 local: compile 10% (22,532/225,320), ~2.9 steps/s since 05:50.
+
+## 2026-11-29 — ntfs3 rm failure; out/ moves to an ext4 image
+
+Post-sync bacon stopped at 10% (24,692/225,286) at 08:27 local:
+`FAILED: out/soong/.intermediates/frameworks/base/platformprotos/linux_glibc_common/javac/platformprotos.jar`
+with `stderr: rm: framework: Directory not empty` from the rule's own
+`rm -rf` of its classes dir; afterwards the dir was gone. Matches the
+ntfs3 readdir report (entries skipped while deleting during iteration):
+https://lore.kernel.org/lkml/alpine.DEB.2.20.2109030047330.23375@tuxera.com/
+Soong supports keep-going (`m -k N`, build/soong/ui/build/config.go:1262,
+passed to ninja/siso in ninja.go:192); not used.
+
+User chose: out/ on an ext4 image file (not a partition).
+- `New Volume/lineageos-out.ext4`, 300 GB, `mkfs.ext4 -L los-out -m 0
+  -O ^has_journal -E root_owner=1000:1000`. ntfs3 allocated the full
+  300 GB (not sparse): free space 409 GB -> 109 GB.
+- Old out/ moved to `New Volume/lineageos-out-ntfs-old-20261129`
+  (~23 GB, deletable).
+- scripts/mount-tree.sh now also loop-mounts the image at
+  /tmp/lineageos/out (noatime).
