@@ -475,3 +475,12 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
   persistent.
 - build-probe.sh and stage-kernel.sh default to ~/android/lineageos; the
   bind mount is no longer needed.
+- repo sync -l: all projects checked out except cts, which failed on a
+  stale .repo/projects/cts.git/index.lock (2026-10-15) plus two tmp_pack
+  files; removed them, cts checked out. Tree uses 230 GB.
+- HDD `repo status`: only build/soong (both patches, reapplied here
+  cleanly) and test files whose names NTFS cannot store (*, ?, :, \);
+  nothing else to carry over.
+- ccache: ~/android/ccache, 50 GB limit.
+- First SSD build: `20261130T201808Z-bacon` in tmux `losbuild`, JOBS=10,
+  SOONG_BUILD_GOGC=200, no pruning, ccache on.
