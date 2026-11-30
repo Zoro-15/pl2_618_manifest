@@ -50,7 +50,8 @@ progresses so later sessions can follow the history.
 ## Host constraints
 
 - i7-9750H, 6 cores / 12 threads, 16 GB RAM.
-- Swap: 15.4 GB zram + 15.4 GB `/swap/swapfile` + 32 GB `~/android/swapfile` (not in fstab; `sudo swapon -p -1 ~/android/swapfile` after a reboot).
+- Swap: 15.4 GB zram + 15.4 GB `/swap/swapfile` + 32 GB `~/android/swapfile` + 48 GB `~/android/swapfile2` (not in fstab; `sudo swapon -p -1 ~/android/swapfile ~/android/swapfile2` after a reboot).
+- systemd-oomd kills app.slice cgroups at 90% swap used. Start builds outside it: `systemd-run --user --scope --slice=losbuild -- tmux new-session -d -s losbuild "..."`.
 - Tree and `out/` live on the `android` ext4 partition (NVMe), not the root filesystem.
 - Soong analysis of Android 17 needs well over 16 GB; expect it to swap.
   The HDD makes cache misses expensive once RAM is full.

@@ -484,3 +484,12 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
 - ccache: ~/android/ccache, 50 GB limit.
 - First SSD build: `20261130T201808Z-bacon` in tmux `losbuild`, JOBS=10,
   SOONG_BUILD_GOGC=200, no pruning, ccache on.
+- 02:14 local: systemd-oomd killed that build's tmux scope ~1h into Soong
+  analysis: app.slice swap-used limit 90% (60.9 of 67.5 GB swap; the
+  build alone had 55.1 GB swapped). Not a build error.
+- Fixes: second swapfile ~/android/swapfile2 48 GB (110 GB swap total, not
+  persistent); SOONG_BUILD_GOGC unset (default GC; the bootimage run with
+  default GC peaked at ~29 GB swap); build started via
+  `systemd-run --user --scope --slice=losbuild`, so it runs under
+  losbuild.slice, which oomd does not monitor (only app.slice).
+- Restarted: `20261130T211726Z-bacon`, JOBS=10, default GC, ccache on.
