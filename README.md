@@ -20,8 +20,8 @@ progresses so later sessions can follow the history.
 
 | What | Where |
 |---|---|
-| LineageOS source | `/run/media/kurision/New Volume/lineageos` (external USB HDD, NTFS via ntfs3, label "New Volume") |
-| Build path (no spaces) | `/tmp/lineageos`, a bind mount of the above; `scripts/mount-tree.sh` |
+| LineageOS source | `~/android/lineageos` (ext4 partition `nvme1n1p5`, label `android`, 457 GB, fstab mount) |
+| Old HDD copy | `/run/media/kurision/New Volume/lineageos` (NTFS); keep until the SSD build is proven, then delete |
 | Manifest | `lineage-24.0`, platform tag `android-17.0.0_r1` |
 | Device trees | `device/xiaomi/{tissot,msm8953-common}`, from Evolution-X-Devices (not LineageOS) |
 | Vendor blobs | `vendor/xiaomi/{tissot,msm8953-common}` |
@@ -50,8 +50,8 @@ progresses so later sessions can follow the history.
 ## Host constraints
 
 - i7-9750H, 6 cores / 12 threads, 16 GB RAM.
-- Swap: 15.4 GB zram + 15.4 GB swapfile on NVMe (`/swap/swapfile`).
-- Root filesystem has about 36 GB free, so the tree and `out/` stay on the HDD.
+- Swap: 15.4 GB zram + 15.4 GB `/swap/swapfile` + 32 GB `~/android/swapfile` (not in fstab; `sudo swapon -p -1 ~/android/swapfile` after a reboot).
+- Tree and `out/` live on the `android` ext4 partition (NVMe), not the root filesystem.
 - Soong analysis of Android 17 needs well over 16 GB; expect it to swap.
   The HDD makes cache misses expensive once RAM is full.
 
@@ -59,14 +59,14 @@ progresses so later sessions can follow the history.
 
 1. Read `LOG.md` from the bottom up to the last entry.
 2. Read `PLAN.md` for the open items.
-3. Mount the tree: `sudo scripts/mount-tree.sh` (needs a password; run it yourself).
-4. Run builds from `/tmp/lineageos` only.
+3. Check the extra swapfile is on (`swapon --show`).
+4. Run builds from `~/android/lineageos` (`scripts/build-probe.sh`).
 
 ## Scripts
 
 | Script | Use |
 |---|---|
-| `scripts/mount-tree.sh` | `sudo` it once per boot: bind-mounts the tree at `/tmp/lineageos` |
+| `scripts/mount-tree.sh` | Obsolete (HDD tree only): bind-mounted it at `/tmp/lineageos` |
 | `scripts/stage-kernel.sh <run>` | Copy a status=0 `build-kernel.sh` run (image, modules, ramdisk firmware) into the tree |
 | `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=`; fixes the build env so re-analysis isn't triggered by accident |
 | `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong (`.find-ignore` markers); see LOG 2026-11-28 |

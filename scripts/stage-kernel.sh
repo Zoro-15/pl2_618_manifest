@@ -13,7 +13,7 @@
 #                   porting/artifacts/snapshot60/kdir-<run>/ and its modules
 #                   (dependencies already resolved, in load order) from
 #                   modules-<run>/, so image and modules always match.
-#     lineage-tree  default: /tmp/lineageos, else the HDD path
+#     lineage-tree  default: ~/android/lineageos
 #
 # Writes device/xiaomi/tissot-kernel/ in the Lineage tree:
 #   Image.gz-dtb         the kernel with the appended DTB
@@ -28,8 +28,7 @@ set -euo pipefail
 KERNEL_REPO=/home/kurision/development/kernel/ack-kgsl-618
 SNAP=$KERNEL_REPO/porting/artifacts/snapshot60
 RUN=${1:?usage: stage-kernel.sh <run-name> [lineage-tree]}
-LOS=${2:-/tmp/lineageos}
-[ -d "$LOS/device/xiaomi/tissot" ] || LOS="/run/media/kurision/New Volume/lineageos"
+LOS=${2:-/home/kurision/android/lineageos}
 [ -d "$LOS/device/xiaomi/tissot" ] || { echo "error: no Lineage tree at $LOS" >&2; exit 1; }
 
 status=$SNAP/$RUN-build.status

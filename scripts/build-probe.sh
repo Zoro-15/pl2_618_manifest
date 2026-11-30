@@ -17,18 +17,18 @@
 #   SKIP_ABI_CHECKS=true                  always (skips ABI dump checks)
 #   ALLOW_MISSING_DEPENDENCIES=true       when prune-tree.sh markers are present
 #
-# Needs the tree mounted at /tmp/lineageos (sudo scripts/mount-tree.sh).
+# Tree: $LOS, default ~/android/lineageos (ext4 partition on the NVMe).
 # Writes logs/<UTC time>-<target>.log (build output) and
 # logs/<UTC time>-<target>-mem.log (every 30 s: MemAvailable, swap used,
 # /proc/pressure/memory).
 set -uo pipefail
 
 NOTES=$(cd "$(dirname "$0")/.." && pwd)
-LOS=/tmp/lineageos
+LOS=${LOS:-/home/kurision/android/lineageos}
 TARGET=${1:-nothing}
 VARIANT=${2:-userdebug}
 JOBS=${JOBS:-4}
-findmnt -n "$LOS" >/dev/null || { echo "error: $LOS is not mounted; run sudo scripts/mount-tree.sh" >&2; exit 1; }
+[ -f "$LOS/build/envsetup.sh" ] || { echo "error: no Lineage tree at $LOS" >&2; exit 1; }
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 log=$NOTES/logs/$stamp-$TARGET.log

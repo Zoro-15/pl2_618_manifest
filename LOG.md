@@ -457,3 +457,21 @@ User chose: out/ on an ext4 image file (not a partition).
   mount-tree.sh restored to the bind mount only. No build running.
   Space estimate for the SSD: source ~210 GB + out/ 150-200 GB
   (+ ccache 30-50 GB) = ~360 GB minimum, 400-450 GB comfortable.
+
+## 2026-12-01 — tree moved to the NVMe (ext4)
+
+The user shrank the NVMe NTFS partition (Games) and made a 465 GiB ext4
+partition, `nvme1n1p5`, label `android`, mounted at `~/android`
+(fstab, `noatime,nofail`). New tree: `~/android/lineageos`.
+
+- Copied only `.repo` from the HDD (100 GB, rsync, ~2h33m at ~11-14 MB/s),
+  then `repo sync -l` to check out from it locally.
+- Copied separately (outside the manifest, with their .git): device/xiaomi/
+  {tissot,msm8953-common,tissot-kernel}, vendor/xiaomi/{tissot,msm8953-common},
+  hardware/xiaomi, hardware/sony/timekeep, the kernel/xiaomi/msm8953 link,
+  lk_inc.mk. Heads unchanged: tissot 20be6d7, msm8953-common 55ce79d.
+- Old out/ not copied (paths change; rebuild).
+- Swap: added a 32 GB swapfile at ~/android/swapfile (62 GB total), not
+  persistent.
+- build-probe.sh and stage-kernel.sh default to ~/android/lineageos; the
+  bind mount is no longer needed.
