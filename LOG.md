@@ -662,3 +662,104 @@ harmless: a 6.18 permission Android 17's policy doesn't know.
 
 **Builds.** `20261201T150807Z-bacon` (ext4 fallback) passed in 7m20s.
 `20261201T152019Z-bacon` (soc@0 labels) passed in 7m52s. Committed: tissot (fstab ext4 fallback), msm8953-common (soc@0 labels).
+
+## 2026-12-01 — first boot_completed: LineageOS 24 on 6.18.64
+
+**`sys.boot_completed=1` at 21:43:56**, about 3 min after a fresh Format Data.
+Kernel `6.18.64-4k-gadd3e3a97c51`, slot _a, SELinux permissive; the home
+screen is up (Settings FallbackHome on the first boot). Logs are in
+`logs/boot-20261201-first/`: dmesg, logcat, getprop, and 135 unique
+denials in `avc-unique.txt`.
+
+**What it took, after the soc@0 labels:**
+1. **Permissive for bring-up.** The soc@0-labeled enforcing build still hung
+   without adb, after post-fs-data (/data was populated). Bring-up builds now
+   carry `androidboot.selinux=permissive` (msm8953-common BoardConfigCommon.mk,
+   marked BRING-UP ONLY). Changing BOARD_KERNEL_CMDLINE forces a Soong
+   re-analysis, so test images are repacked boot.img files in the meantime.
+2. **`/metadata` was never mounted.** The installed fstab (rootdir/etc,
+   from the 4.19 tree) has no /metadata line; only the stale, uninstalled
+   init/fstab.qcom put it on logdump (aab50f2). Android 17's aconfigd needs
+   /metadata/aconfig, so flag storage was empty and system_server crashed
+   in a loop: `AdvancedProtectionService: Invalid feature flag:
+   android.security.aapm_feature_disable_insecure_wifi_autojoin`.
+   Fix: `/metadata` on logdump (ext4, data=journal,commit=1, formattable,
+   first_stage_mount), logdump labeled metadata_block_device, and
+   `ramoops.reset_capture=1` dropped so the kernel stops writing raw records
+   into logdump. Logdump is no longer a kernel evidence channel on the ROM;
+   use adb, logcat and /sys/fs/pstore.
+3. **First-stage init does not format formattable /metadata.** An all-zero
+   logdump gives `Invalid ext4 superblock` and /metadata stays read-only.
+   It needs a one-time `fastboot format:ext4 logdump`, or a recovery format.
+4. **Every attempt needs a real Format Data.** A boot that creates user-0
+   keys and then dies leaves `init_user0_failed` → reboot,recovery →
+   (force_normal_boot) Android → loop. bootstat on /metadata records the
+   reason (`persist.sys.boot.reason=recovery`). An unmounted /data in
+   OrangeFox lists as empty, so check before calling it formatted.
+
+**Still open (non-fatal on this boot):** vendor.dataqti exits 255 (its
+rmnet USB peripheral node is missing); the sound-trigger middleware throws in
+system_server; audio policy registration fails; AudioService start takes
+about 20 s; sysfs genfs labels don't match the soc@0 paths; the sepolicy has
+to be made enforcing-clean from avc-unique.txt. The full bacon with the
+/metadata fstab, cmdline and label changes is running; those changes are
+uncommitted until it passes.
+
+**Findings on the booted system (same boot).**
+- **Keyboard (LatinIME) never starts. Root cause: `/data` lacks `latemount`.**
+  Zygote aborts the app in `specializeAppProcess`: `Failed to mount
+  /data_mirror/data_de/null/0/com.android.inputmethod.latin to
+  /data/user_de/0/...: No such file or directory`. installd had tried to
+  *migrate* DE app data (`Failed to rename /data/data/X to /data/user_de/0/X:
+  Cross-device link`, 37 packages, including android, SystemUI, Settings
+  provider and PermissionController), because `ro.crypto.state=unsupported`
+  even though fs_mgr logged `/data is file encrypted`. init only sets
+  ro.crypto.state from `mount_all --late` (`queue_event=false` for --early);
+  /data had no `latemount`, so it mounted in --early and the empty --late
+  pass returned NOT_ENCRYPTABLE. The rename between CE and DE encryption
+  policies fails with EXDEV. Fix: `latemount` on both /data lines (the stale
+  init/fstab.qcom had it). Needs Format Data after flashing.
+- **Lock screen → dim black screen.** Same root cause: SystemUI crashed with
+  `SQLiteCantOpenDatabaseException` (no DE data dir) when locking, could not
+  restart (`no keyguard service!`), and SurfaceFlinger composited nothing.
+  The display and kernel were fine (screenshot fully black, display ON).
+- **No sound card:** `/proc/asound/cards` = `--- no soundcards ---`. The
+  c051000.sound ASoC machine driver does not register on 6.18, which explains
+  the AudioService, audio policy and sound-trigger errors. This is a kernel
+  task.
+- **Pattern grid missing its bottom row once.** Fine on retry. Looks like
+  partial-update/damage redraw; watch ro.hwui.damage_align=16.
+- **Denials:** 161 unique by type, 326 with paths, in
+  logs/boot-20261201-first/avc-*.txt. 6.18 sysfs paths are both soc@0 and
+  renamed (`200f000.spmi:pmic@2:qcom,qpnp-smbcharger`, `1c00000.gpu`,
+  `a204000.remoteproc`), so the 4.19 genfs and file_contexts regexes miss them.
+  msm8953-common genfs now labels the real 6.18 paths (power_supply
+  battery/usb/bms, extcon, wakeup sources, lcd-backlight, mdss caps,
+  gpu_model → sysfs_kgsl_gpu_model, subsys*/name → sysfs_ssr, mmcblk0).
+  Duplicate genfscon paths fail the policy build, so check with
+  `awk '/^genfscon/{print $2" "$3}' | sort | uniq -d`.
+- **Policy decision:** bring-up builds stay permissive until a boot reaches
+  boot_completed with zero denials.
+- Diagnostics from this boot are saved in logs/boot-20261201-first/: logcat,
+  dmesg, getprop, services, /dev, lshal, service list, audio dumpsys, asound,
+  modules, interrupts, sysfs map, net.
+
+**Next build `20261201T160954Z-bacon`:** latemount, /metadata on logdump
+without reset_capture, logdump → metadata_block_device, soc@0 sysfs genfs,
+permissive. After flashing: Format Data, check `ro.crypto.state=encrypted`,
+the keyboard and lock/unlock, then collect the next denial round.
+
+**No modules loaded at all (audio root cause).** `/proc/modules` was empty.
+The early-init line `modprobe -a -d /vendor/lib/modules` is a no-op:
+toolbox modprobe declares `a::`, ignores a bare `-a`, and `-d` only adds a
+search path, so it exits 1 with "No modules given". The CAF audio stack
+(apr, q6, wglink, platform, cdc_pinctrl, mbhc, analog/digital codecs,
+machine) is all `=m`, so there was no card. EvoX worked because the diag
+init loaded /ack-modules/load-order itself. ADSP came up fine (4.74 s).
+Fix: `modprobe -s --all=/vendor/lib/modules/modules.load`. This also loads
+the USB Wi-Fi modules. Added to the same build during Soong analysis.
+
+**Build `20261201T160954Z-bacon` passed** (rc=0, 1 h 40 min). Outputs checked
+for latemount, /metadata, the modprobe line, permissive cmdline, logdump →
+metadata_block_device and the gpu_model genfs label. Committed: tissot
+56a052a, b174634; msm8953-common bc3e418, a85b09b, 13b196e, f7207f4.
