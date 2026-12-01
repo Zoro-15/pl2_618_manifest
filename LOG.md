@@ -530,3 +530,37 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
   damage_align patch + property, OpenCL public.libraries.txt, +4 dB
   headphone mixer, c2inputsurface=0, zram via mmd.zram.*, uceShimService
   removed).
+- `20261201T075933Z-bacon` failed at ~50% (1h31m), 3 new failures:
+  1. libOmxVdec: CAF V4L2_MPEG_VIDEO_H264_LEVEL_UNKNOWN (= 20) missing; kernel
+     add3e3a97c51 adds it to uapi v4l2-controls.h. A scan of all 451 V4L2/vidc
+     ids the video HAL uses found no others missing.
+  2. gralloc.msm8953: `ion/ion.h` not found. The port's msm_ion.h sets
+     TARGET_ION_ABI_VERSION 2, but gralloc's Android.bp adds libion only for
+     kernel 4.14/4.19. patches/hardware-qcom-caf-msm8953-display-gralloc-libion-6.18.patch
+     adds "6.18" (overriding TARGET_KERNEL_VERSION would change Lineage's
+     kernel and USB logic too).
+  3. Recovery firmware copy: ELF wcnss.mdt in PRODUCT_COPY_FILES. Staged
+     BoardConfigKernel.mk (and stage-kernel.sh) set
+     BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true.
+  Kernel uapi-hdrs3 status=0; both failed sources compile on arm/arm64.
+- `20261201T100347Z-bacon` (Soong re-analysis for the Android.bp edit) failed
+  after 1h24m: external/chromium-webview prebuilt webview.apk were Git LFS
+  pointers. `git lfs pull` in prebuilt/arm64 and prebuilt/arm (x86* not
+  needed). No other LFS repo has missing files.
+- **`20261201T113118Z-bacon` passed** (34m36s, no re-analysis):
+  out/target/product/tissot/lineage-24.0-20261201-UNOFFICIAL-tissot.zip
+  (946 MB). First full ROM with the 6.18 port kernel.
+- Committed, one change per commit (Assisted-By trailer): tissot
+  b529139 (headphone +4 dB), b24a69c (OpenCL public library), f51a68c
+  (ro.hwui.damage_align=16); msm8953-common 489c874 (c2inputsurface=0),
+  70fa68b (damage_align label), 6a9b86b (zram via mmd), 2db1ad0
+  (uceShimService dropped); vendor/xiaomi/msm8953-common 0ab481d
+  (uceShimService dropped).
+  frameworks/base (HWUI) and hardware/qcom-caf/msm8953/display (gralloc) stay
+  as patches in patches/.
+- Warnings review: nothing actionable at build level (upstream Java/metalava
+  lint, deprecations, bison conflicts, an AOSP sepolicy notice; kernel.mk's
+  forced-prebuilt banner is expected). Runtime risk: vendor.prop enables
+  audio offload (audio.offload.disable=false) but the 6.18 kernel does not
+  build the compress offload platform, so check music playback longer than
+  30 s on device.
