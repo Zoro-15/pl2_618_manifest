@@ -72,5 +72,12 @@ progresses so later sessions can follow the history.
 | `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=`; fixes the build env so re-analysis isn't triggered by accident |
 | `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong (`.find-ignore` markers); see LOG 2026-11-28 |
 | `patches/build-soong-SOONG_BUILD_GOGC.patch` | Lets `SOONG_BUILD_GOGC` set soong_build's GC target (`git -C build/soong apply`) |
+| `patches/vendor-lineage-drop-arm64-sigcontext.patch` | clean_headers.sh drops arm64 asm/sigcontext.h for 32-bit code (`git -C vendor/lineage apply`) |
+| `patches/frameworks-base-hwui-round-partial-update-damage.patch` | HWUI rounds partial-update damage to `ro.hwui.damage_align` (`git -C frameworks/base apply`) |
+| `patches/hardware-qcom-caf-msm8953-display-gralloc-libion-6.18.patch` | gralloc links libion on kernel 6.18 (`git -C hardware/qcom-caf/msm8953/display apply`) |
 
 After rebuilding the kernel, re-run `stage-kernel.sh` with the new run name.
+
+After `repo sync`: reapply the patches above, and run `git lfs pull` in
+`external/chromium-webview/prebuilt/{arm64,arm}` (repo leaves the webview
+APKs as LFS pointers, which breaks the build).
