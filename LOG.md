@@ -506,3 +506,27 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
      old_timeval32 (msm_isp_dqevent).
   Test: `m libmmcamera_interface` rc=0 (2m48s, no re-analysis).
 - Restarted bacon: `20261201T020724Z-bacon`.
+- `20261201T020724Z-bacon` failed at 34% (1h50m): libsdmcore missing
+  video/msm_hdmi_modes.h, media/msm_sde_rotator.h, drm/sde_drm.h. A scan of
+  every module's includes against the 6.18 uapi export found more gaps:
+  CAF audio (voice_params, lsm_params, audio_effects, msm_audio*,
+  msmcal-hwdep, devdep_params) and IPA/rmnet (msm_ipa, rmnet_ipa_fd_ioctl,
+  ipa_qmi_service_v01, rmnet_data).
+- Moving or adding files under the kernel's include/** invalidates Soong
+  globs and triggers a full re-analysis (~1h–1h30); editing files in place
+  does not.
+- Fix, kernel b3011bfba0fa..11da7aa3f4af (hdmi modes, SDE, audio, IPA/rmnet,
+  compress ABI; one commit each): export these from include/uapi (CAF 4.9 copies
+  where the port had none). The audio HAL also needs CAF's
+  compress_params.h/compress_offload.h (codec ids, compr_passthr, render
+  modes); these are installed to usr/audio/include/uapi, which Lineage
+  searches ahead of usr/include, so only the HAL sees the CAF compress ABI.
+  The kernel still does not build the compress offload driver.
+- Tests: kernel build uapi-hdrs2 status=0; `hdrcheck2` (1h33m) passed except
+  audio.primary (compress ABI); `20261201T074759Z-hdrcheck3`
+  (audio.primary, sound_trigger.primary, libqcompostprocbundle, ipacm,
+  librmnetctl, libsdmcore, libhwui) rc=0 in 2m59s.
+- Uncommitted until bacon passes: the ROM integration changes (HWUI
+  damage_align patch + property, OpenCL public.libraries.txt, +4 dB
+  headphone mixer, c2inputsurface=0, zram via mmd.zram.*, uceShimService
+  removed).
