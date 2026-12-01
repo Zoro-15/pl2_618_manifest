@@ -1,0 +1,20 @@
+diff --git i/gralloc/Android.bp w/gralloc/Android.bp
+index 31650a210d..7d079003ef 100644
+--- i/gralloc/Android.bp
++++ w/gralloc/Android.bp
+@@ -57,6 +57,7 @@ target_board_platform_cc_library_shared {
+     include_dirs: select(soong_config_variable("qtidisplay", "target_kernel_version"), {
+         "4.14": libion_include_dirs,
+         "4.19": libion_include_dirs,
++        "6.18": libion_include_dirs,
+         default: [],
+     }),
+     shared_libs: [
+@@ -67,6 +68,7 @@ target_board_platform_cc_library_shared {
+     ] + select(soong_config_variable("qtidisplay", "target_kernel_version"), {
+         "4.14": ["libion"],
+         "4.19": ["libion"],
++        "6.18": ["libion"],
+         default: [],
+     }),
+     cflags: [
