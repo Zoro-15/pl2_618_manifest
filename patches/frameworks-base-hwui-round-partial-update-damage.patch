@@ -1,0 +1,64 @@
+From: tissot-port <tissot-port@localhost>
+Subject: [PATCH] hwui: round partial-update damage out to the driver's grid
+
+Some GLES drivers round the EGL_KHR_partial_update damage region out to a
+coarser grid and leave the added pixels undefined. The Adreno 506 driver
+(V@0502.0) uses a 16 px grid, which shows as black bars beside launcher
+icons under a hovering mouse pointer.
+
+Round the dirty rect out to ro.hwui.damage_align pixels, in both top-left
+and GL bottom-left coordinates, before it is stashed as the window damage,
+so HWUI repaints the padding the driver adds. 0 (the default) keeps the
+current behaviour.
+
+---
+--- a/libs/hwui/renderthread/CanvasContext.cpp
++++ b/libs/hwui/renderthread/CanvasContext.cpp
+@@ -21,9 +21,11 @@
+ #include <gui/TraceUtils.h>
+ #include <strings.h>
+ #include <sys/stat.h>
++#include <android-base/properties.h>
+ #include <ui/Fence.h>
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cstdint>
+ #include <cstdlib>
+ #include <functional>
+@@ -1077,6 +1079,26 @@
+     const int height = ANativeWindow_getHeight(anw);
+ 
+     return width != mLastFrameWidth || height != mLastFrameHeight;
++}
++
++static void alignDamage(SkRect* rc, int width, int height) {
++    static const int kAlign = base::GetIntProperty("ro.hwui.damage_align", 0);
++    if (kAlign <= 1 || rc->isEmpty()) return;
++
++    const float a = kAlign;
++    const float h = height;
++    float l = std::floor(rc->fLeft / a) * a;
++    float t = std::floor(rc->fTop / a) * a;
++    float r = std::ceil(rc->fRight / a) * a;
++    float b = std::ceil(rc->fBottom / a) * a;
++
++    // The driver may align in GL (bottom-left) coordinates; when the
++    // surface height is not a multiple of the grid, that grid is offset.
++    t = std::min(t, h - std::ceil((h - t) / a) * a);
++    b = std::max(b, h - std::floor((h - b) / a) * a);
++
++    rc->setLTRB(std::max(l, 0.0f), std::max(t, 0.0f), std::min(r, static_cast<float>(width)),
++                std::min(b, h));
+ }
+ 
+ SkRect CanvasContext::computeDirtyRect(const Frame& frame, SkRect* dirty) {
+@@ -1102,6 +1124,8 @@
+         return *dirty;
+     }
+ 
++    alignDamage(dirty, frame.width(), frame.height());
++
+     // At this point dirty is the area of the window to update. However,
+     // the area of the frame we need to repaint is potentially different, so
+     // stash the screen area for later
