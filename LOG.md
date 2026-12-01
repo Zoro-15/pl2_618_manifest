@@ -822,3 +822,51 @@ probe and returns IRQ_NONE when nothing is serviced. 8/8 reboots clean
 - Audio `Invalid FE ID 30`: VoIP FE on msm-pcm-dsp (msm-voip-dsp not ported).
   Kernel 20bb82539992 skips the app type controls. Compress VoIP is likely
   broken until msm-pcm-voip-v2 is ported.
+
+## 2026-12-02 — denial cleanup, LTS survey, IPA/rmnet port, RAM review
+
+**Kernel cd377b35ec63** (6.18.64-4k-12870-gcd377b35ec63, staged as los-61867):
+the four TDM DAI nodes are disabled in msm8953-xiaomi-tissot-audio.dtsi (no
+CAF group node with the sync mode, so each probe failed -EINVAL; tissot uses
+no TDM).
+
+**ROM build 20261201T200813Z** (1 h 43 min: the new .te files forced a full
+Soong re-analysis, about 55 GB of soong_build on a 15 GB machine, swapping
+hard) passed neverallows. It booted to boot_completed in about a minute
+(logs/boot-20261202-cd377b/). Unique avc denials fell from 60 to 6, there
+were no crashes and every stopped service was a oneshot. mss-start runs as
+vendor_mss_start, the modem's remoteprocs run, and the audio card and
+/metadata are fine. msm8953-common commits db3fb5e..8fb30c6: UBWC off,
+data mode embedded, props, wcnss-service off and the /dev/ipa write gone,
+the mss domain, the mdss_mdp/rtc genfs labels, and the remaining rules.
+Left for the next build (uncommitted): the Goodix HAL reading sysfs_rtc;
+dropping ro.audio.soundfx.dirac and persist.camera.stats.test (vendor_init
+cannot set them and no blob reads them); and a hwservice_contexts label for
+lineage.frameworks.displayservice::IDisplayService.
+
+**LTS survey.** ACK's 6.18 LTS branch is `aosp/android17-6.18-lts` (tip
+c22205f6c5bc, 2026-11-26). It already contains 6.18.65 (4cc5bb220b50) and has
+191 ACK-only commits. A trial merge into HEAD gives 9 conflicts, none in port
+files. net/bluetooth must be resolved as a whole from one side: stable's
+l2cap_new_connection() helper against ACK's inline version would call
+__l2cap_chan_add() twice. Don't reuse last round's custom merge base (27
+conflicts). Then merge v6.18.66 (dwc3 End Transfer recovery, which may help
+the EP0 resume timeouts). Neither release has anything for the UBWC flash,
+the MDSS irq storm or devtmpfs. To check after merging: CAF audio against
+the ALSA PCM refcount changes, the pstore header-size check, icc-rpm 64-bit
+votes, and qcom rcg2 force-enable.
+
+**Mobile data.** msm8953 uses IPA v2.6L, not BAM-DMUX. Vendor netmgrd
+(netmgr_config.xml, target "jacala") wants rmnet_ipa0 with upstream rtnetlink
+rmnet links rmnet_data0..7, and its control path is QRTR. Branch
+`rmnet-port` (worktree ack-kgsl-618-rmnet, uncommitted and not yet built)
+imports ipa2-lite from msm8953-mainline, adds a downstream rmnet_ipa ioctl
+compatibility layer, the IPA DT node and IOMMU context, and builds RMNET and
+QCOM_IPA2_LITE as modules (ipa2-lite.ko, rmnet.ko).
+
+**RAM (3.5 GB usable after boot).** 373 MB is reserved at boot (modem 106
+MB; cont-splash 20 MB, unused with mdss_mdp_cold_boot=1). Unreclaimable slab
+is 182 MB. system_server is 264 MB PSS and SystemUI 210 MB; both are
+prebuilt with the `speed` filter (Code 138/89 MB). zram is 4 GB (lz4, then
+zstd recompression). Candidates: speed-profile for those two, zram at about
+50–60% of RAM, and freeing the cont-splash carveout.
