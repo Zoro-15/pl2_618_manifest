@@ -107,6 +107,9 @@ TARGET_FORCE_PREBUILT_KERNEL := true
 TARGET_PREBUILT_KERNEL := $(KERNEL_PREBUILT_DIR)/Image.gz-dtb
 BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(KERNEL_PREBUILT_DIR)/modules/*.ko)
 BOARD_VENDOR_KERNEL_MODULES_LOAD := $(strip $(shell cat $(KERNEL_PREBUILT_DIR)/modules.load))
+# The ramdisk firmware (kernel.mk) includes ELF images such as wcnss.mdt,
+# copied as plain files.
+BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 EOF
 
 {
