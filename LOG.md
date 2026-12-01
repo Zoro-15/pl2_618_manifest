@@ -599,3 +599,66 @@ data format with no key.
 lineage-24.0-20261201-UNOFFICIAL-tissot.zip (992 MB). Checked: boot.img
 kernel `6.18.64-4k-gadd3e3a97c51`, cmdline ends in
 `softlockup_panic=1 hung_task_panic=1`, ro.debuggable=1, ro.adb.secure=0.
+
+## 2026-12-01 — boot debugging: data fstab, soc@0 labels, init_user0 loop
+
+**Method.** OrangeFox 11 is RAM-booted (`fastboot boot`, nothing flashed) to
+pull logdump after each attempt. Logdump is cleared before each boot.
+Capture boot images (`ack-kgsl-618/porting/artifacts/snapshot60/boot-losrom*.img`)
+are the ROM boot.img plus a one-file cpio overlay that replaces the `/init`
+symlink with the diag capture init (`init.c -DANDROID_CAPTURE
+-DANDROID_EARLY_LOGCAT`). The kernel unpacks concatenated cpio archives in
+order, and a later `init` of a different type replaces the earlier entry.
+package-diag-boot.py refuses this base because its `init` is a symlink.
+
+**Findings, in order.**
+1. **No logs from the first failed boot.** OrangeFox's 4.9 kernel keeps
+   ramoops at 0x91400000, and ours is at 0x86800000. Logdump held only an
+   ACKPATH1 record at 12.57 s and no panic snapshot.
+2. **OrangeFox "reflash after ROM" step.** After a sideload it patches its
+   ramdisk into both boot_a and boot_b. That is not the cause: our clean
+   fastboot-flashed boot.img hung the same way.
+3. **/data fstab.** The tissot fstab only allowed f2fs. c7e0800 had
+   dropped the ext4 line (fear of `formattable` wiping userdata), and
+   OrangeFox's Format Data makes ext4. Restored the ext4 line *without*
+   formattable. The `_b` ROM (Nov 20) has both lines.
+4. **Capture blind at enforcing.** The capture child runs in the `kernel`
+   domain. Its private `/kmsg` and the logdump node are labeled `device`,
+   so the log stops when init switches to enforcing (about 10.5 s). Use
+   `androidboot.selinux=permissive` on capture images (userdebug honors it).
+5. **Permissive boot reached adb in 59 s.** bootanim, surfaceflinger,
+   keymaster 3.0, keystore2 and zygote all started. With enforcing it hung
+   on black.
+6. **Root cause of the enforcing hang: block device labels.** The 6.18 DT
+   names the SoC node `soc@0`, so ueventd creates
+   `/dev/block/platform/soc@0/7824900.sdhci/by-name/*`.
+   device/qcom/sepolicy-legacy-um's msm8953 file_contexts labels
+   `.../platform/soc/7824900.sdhci/...`, so every partition (ssd, persist,
+   userdata, modem, misc and the rest) was `block_device`. qseecomd (tee),
+   rmt_storage, fsck, misctrl and kcmdlinectrl were then denied access.
+   55ce79d had only converted the 10 custom_ab entries. msm8953-common now
+   mirrors all 41 qcom entries under soc@0.
+7. **Boot loop after the permissive run.** The ACKRESET1 record at 0x3f30000
+   showed init asking for `reboot,recovery` at 18.97 s. The kmsg tail showed
+   `vdc cryptfs init_user0` exit 25 → `init_user0_failed`, preceded by `vold:
+   Failed to set encryption policy of /data/data ... already has a different
+   encryption policy`. The first boot created user 0's keys and died, so
+   later boots load a different key. force_normal_boot turns the recovery
+   reboot back into Android, hence the loop. Fix: format /data again.
+8. **Why the first boot died (about 110 s).** `vendor.dataqti` exited 255 four
+   times ("process with updatable components ... exited 4 times before boot
+   completed"), `apexd` tried a revert and `flags_health_check
+   UPDATABLE_CRASHING` ran. `vendor.sensors-hal-1-0` also crash-looped
+   (qti_sensors_hal: `processSingleSensorInfoResp` errors). Zygote was then
+   SIGKILLed and the phone rebooted. Crash causes are not captured yet; the
+   next run streams logcat from adb-up.
+
+**Other denials seen (not blocking).** hal_health, mm-pp-daemon,
+hal_graphics_composer and system_server read generic `sysfs`. The 6.18 sysfs
+paths (`/sys/devices/platform/soc@0/...`) don't match the genfs_contexts
+`/devices/soc/...` entries. vendor_init sets audio.offload.disable
+(default_prop). The `watch_mountns` "not defined in policy" lines are
+harmless: a 6.18 permission Android 17's policy doesn't know.
+
+**Builds.** `20261201T150807Z-bacon` (ext4 fallback) passed in 7m20s.
+`20261201T152019Z-bacon` (soc@0 labels) passed in 7m52s. Committed: tissot (fstab ext4 fallback), msm8953-common (soc@0 labels).
