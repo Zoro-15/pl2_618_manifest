@@ -763,3 +763,62 @@ the USB Wi-Fi modules. Added to the same build during Soong analysis.
 for latemount, /metadata, the modprobe line, permissive cmdline, logdump →
 metadata_block_device and the gpu_model genfs label. Committed: tissot
 56a052a, b174634; msm8953-common bc3e418, a85b09b, 13b196e, f7207f4.
+
+## 2026-12-02: second boot, display fixes, logdump race, MDSS unblank lockup
+
+**Second boot (Format Data after the latemount build) is healthy:**
+ro.crypto.state=encrypted (FBE), /metadata ext4 on logdump, /data f2fs, all
+15 vendor modules load, sound card `msm8953-snd-card-mtp` registers,
+keyboard and SystemUI run, 0 app crashes, unique denials 326 → 50
+(logs/boot-20261202-second/).
+
+**Blue/cyan flash = UBWC.** A 1–2 frame bright blue/cyan wash on large
+content changes (shade over the app drawer, PIN keypad), invisible to
+screencap, nothing logged. Ruled out: debug.sf.latch_unsignaled, CABL (ppd),
+LiveDisplay/color HAL, blur (unsupported), FB-target UBWC alone, MDP underrun
+(0 underruns over 2162 frames, no danger signals). With
+`vendor.gralloc.disable_ubwc=1` + `enable_fb_ubwc=0` every buffer is linear,
+SDM goes back to hardware overlays (Device composition instead of all
+CLIENT) and the flash is gone. The UBWC parameters match the donor and
+upstream (`ubwc_1_0_hbb14` for qcom,msm8953; KGSL highest-bank-bit 14,
+MDSS highest-bank-bit 1 = 14, MDSS 1.16 has_ubwc), so the cause is a 6.18
+runtime problem in the GPU UBWC path (cache maintenance / SMMU mapping of
+the metadata planes), not configuration. msm8953-common vendor.prop now
+disables UBWC; revisit with a KGSL trace.
+
+**Live-restart warning:** restarting gralloc/composer under a running
+framework left LiveDisplay throwing in onBootPhase 1000 and system_server
+looping. Test display props through build.prop + reboot, not stop/start.
+
+**Boot-animation loop: kernel ramoops snapshotter took logdump.** The port's
+snapshotter (fs/pstore/ram.c) opens logdump exclusively for writing on every
+boot, retrying until it succeeds. When it won the race, first-stage init's
+mount failed with EBUSY, /metadata stayed empty and system_server looped on
+`Invalid feature flag` (aconfig). Removing ramoops.reset_capture did not
+cover it. Kernel 492138e20bbc reads the ext4 magic through a shared read-only
+open first and keeps the snapshotter, the stall witness and the reboot-time
+reset note off a logdump filesystem (`DIAG: logdump holds an ext4
+filesystem` at ~6–9 s, before first-stage mount).
+
+**MDSS unblank soft lockup (hung-task resets).** Panic record
+(logs/boot-20261202-hungtask/): composer's first fb open → unblank →
+mdss_mdp_irq_enable → CPU0 stuck in hardirq/softirq for 48 s (13.2M
+interrupts on the MDSS line) → softlockup panic. Cause: with
+mdss_mdp_cold_boot=1 the bootloader's DSI0 interrupts stay armed with
+VIDEO_DONE pending (boot diag on every boot: `hw_intr=0x10`,
+`INT_CTRL=0x02030202`), and the handler returned IRQ_HANDLED without
+clearing. Kernel eccfd644f1c2 masks/acks MDP and DSI0 interrupts at cold-boot
+probe and returns IRQ_NONE when nothing is serviced. 8/8 reboots clean
+(logs/reboot-test-61864d/), previously about 1 in 2–3 hung.
+
+**Other findings:**
+- vendor.dataqti loops because /dev/rmnet_ctrl (CAF USB rmnet gadget) is not
+  ported; msm8953-common vendor.prop sets persist.vendor.data.mode=embedded
+  so init.class_main.sh skips dataqti/dataadpl.
+- **No mobile data on this kernel:** CONFIG_RMNET, IPA and BAM-DMUX are all
+  unported, so there are no rmnet interfaces. Separate kernel task.
+- Camera sensor probe timeouts only occur when the MDSS lockup stops init
+  before mm-qcamera-daemon; sensors probe normally otherwise.
+- Audio `Invalid FE ID 30`: VoIP FE on msm-pcm-dsp (msm-voip-dsp not ported).
+  Kernel 20bb82539992 skips the app type controls. Compress VoIP is likely
+  broken until msm-pcm-voip-v2 is ported.
