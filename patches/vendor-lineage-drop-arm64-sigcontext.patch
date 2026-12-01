@@ -1,0 +1,13 @@
+diff --git i/tools/clean_headers.sh w/tools/clean_headers.sh
+index 3a12160c..ae4b761e 100755
+--- i/tools/clean_headers.sh
++++ w/tools/clean_headers.sh
+@@ -7,3 +7,8 @@ export ANDROID_BUILD_TOP="$PWD"
+     "$1/usr/include/asm/signal.h" \
+     "$1/usr/include/asm-generic/signal.h" \
+     "$1/usr/include/linux/eventpoll.h"
++
++# arm64's asm/sigcontext.h uses __uint128_t, which 32-bit (arm) code
++# cannot compile, and these headers come ahead of bionic's per-arch
++# asm-arm/asm-arm64 copies. Drop it so each arch gets bionic's.
++rm -f "$1/usr/include/asm/sigcontext.h"

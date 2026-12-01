@@ -493,3 +493,16 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
   `systemd-run --user --scope --slice=losbuild`, so it runs under
   losbuild.slice, which oomd does not monitor (only app.slice).
 - Restarted: `20261130T211726Z-bacon`, JOBS=10, default GC, ccache on.
+- `20261130T211726Z-bacon` failed after 4h18m (compile reached ~60%), 3
+  steps, both kernel-header issues:
+  1. 32-bit libmmcamera_interface/libdrmutils: arm64 asm/sigcontext.h from
+     generated_kernel_includes (ahead of bionic's asm-arm) uses __uint128_t.
+     Fix: vendor/lineage tools/clean_headers.sh removes usr/include/asm/
+     sigcontext.h (patches/vendor-lineage-drop-arm64-sigcontext.patch;
+     reapply after repo sync).
+  2. camera: kernel uapi media/*-legacy.h used struct __kernel_v4l2_timeval,
+     only defined under __KERNEL__. Kernel f6b19ff00758: userspace sees
+     struct timeval (as CAF); compat path already gives 32-bit tasks
+     old_timeval32 (msm_isp_dqevent).
+  Test: `m libmmcamera_interface` rc=0 (2m48s, no re-analysis).
+- Restarted bacon: `20261201T020724Z-bacon`.
