@@ -564,3 +564,38 @@ partition, `nvme1n1p5`, label `android`, mounted at `~/android`
   audio offload (audio.offload.disable=false) but the 6.18 kernel does not
   build the compress offload platform, so check music playback longer than
   30 s on device.
+
+## 2026-12-01 — first boot fails; restaged 6.18.64 debuggable build
+
+**Boot test of `20261201T113118Z`:** flashed to the inactive slot with a data
+format. Splash, then the backlight dims, then the screen stays black. It does
+not reboot, so it is a hang, not a panic (PANIC_TIMEOUT=-1 reboots at once).
+No logs: the phone was not on USB.
+
+**Correction:** the staged kernel in that build was not the current port.
+`STAGED`'s `kernel_repo_head_at_staging` is the repo HEAD when staging ran,
+not the commit the image came from. The Image was
+`6.18.63-4k-12377-g65b49c895d46-dirty` (2026-11-21), 878 commits behind
+HEAD; it lacks the FT8716/ILI7807 panel DT (91f5afa32158), the fbdev ION
+framebuffer mapping (2ea7a92e92ac) and later USB/kgsl fixes. The entries above
+that call it "the 6.18 port kernel" mean that older image.
+
+**Restaged from HEAD:** kernel run `los-61864` failed in packaging
+(`package-diag-boot: cmdline too long` on the boot-run618-87.img base); rerun
+as `los-61864b` on the boot-run618-59.img base, status=0, banner
+`6.18.64-4k-gadd3e3a97c51`. `scripts/stage-kernel.sh los-61864b`: same 15
+modules and load order (vermagic 6.18.64), same 33 firmware files.
+
+**Hang fallback:** msm8953-common adds `softlockup_panic=1 hung_task_panic=1`
+to BOARD_KERNEL_CMDLINE. A hang now panics and reboots, ramoops keeps the
+log in `/sys/fs/pstore`, and the bootloader counts the failed boot against
+the slot.
+
+**Debuggable:** built with `WITH_ADB_INSECURE=true` (Lineage userdebug
+otherwise sets ro.adb.secure=1 and ro.debuggable=0), so adb works after a
+data format with no key.
+
+**`20261201T130229Z-bacon` passed** (1h02m24s including Soong re-analysis):
+lineage-24.0-20261201-UNOFFICIAL-tissot.zip (992 MB). Checked: boot.img
+kernel `6.18.64-4k-gadd3e3a97c51`, cmdline ends in
+`softlockup_panic=1 hung_task_panic=1`, ro.debuggable=1, ro.adb.secure=0.
