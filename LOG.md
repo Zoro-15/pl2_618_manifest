@@ -1040,3 +1040,45 @@ partition-tool/, local_manifests/tissot.xml, patches/, scripts/. Scripts
 take paths from the environment; stage-kernel.sh takes FIRMWARE_DIR (the
 ramdisk firmware matches the phone's modem partition byte for byte, so
 users pull their own). Commit messages were cleaned of session links.
+
+## 2026-12-03 — sensors at boot, SoC name, vendor prop cleanup
+
+**Prompts, in order:**
+
+1. Why does the phone report the SoC as SD450 when the Mi A1 has a 625?
+2. The sensor list is incomplete; find out why.
+3. Check the new build after the OTA.
+
+SoC: the board name comes from `ro.soc.model`, which the qcom vendor
+blobs set to SDM450 (same die family, msm8953). `vendor.prop` now sets
+`ro.soc.model=MSM8953` (msm8953-common 9594704).
+
+Sensors: "No Sensors on the device" at boot, yet a framework soft-restart
+showed all 42 (BMI120 accel/gyro, AK09918 mag, LTR579 prox/light, QTI
+fusion). Two causes:
+
+- Start order. The sensor HAL (class hal) loads `sensors.ssc.so`, which
+  talks to the ADSP through qrtr-ns and sensors.qti (class core). init
+  starts class hal first, so the HAL asked an empty DSP, got zero sensors
+  and never asked again. `init.qcom.rc` now starts vendor.qrtr-ns and
+  vendor.sensors.qti on post-fs-data (msm8953-common 1da6f18).
+- `/dev/sensors` was missing. sensors.qti reads its timebase from it
+  (`DSPS_IOCTL_READ_SLOW_TIMER`, the QTimer scaled to 32768 Hz) and logged
+  "Failed to open B family drivers". The downstream msm-4.9 driver also
+  loads the SLPI, which MSM8953 doesn't have (remoteproc boots the ADSP), so
+  the kernel gets only the timer half: `drivers/misc/qcom-sensors-ssc.c`,
+  `CONFIG_QCOM_SENSORS_SSC` (kernel e7482a37ea1b).
+
+Prop cleanup: of the 23 vendor.prop entries vendor_init couldn't set,
+nothing on this ROM reads 22 (old rild libpath/nitz, hwc mdpcomp, timed,
+netmgrd qos, vidc/av/mm/mmp media flags, DEVICE_PROVISIONED,
+ro.fm.transmitter, persist.qfp), so I dropped them together with the
+`vendor.rild.libpath` trigger. `media.stagefright.audio.sink` moved to
+system.prop (msm8953-common ae36cb5).
+
+Build 20261203-0019, installed as an OTA from slot A: booted on slot B,
+merge completed. `ro.soc.model` is MSM8953, `/dev/sensors` exists,
+`dumpsys sensorservice` shows "Total 42 h/w sensors" from boot, and the
+vendor_init denials are gone. Two denials left: system_suspend reading
+the touchscreen's wakeup source name in sysfs (needs a sysfs_wakeup
+label), and adbroot opening `/vendor/lib64/libutils.so` (userdebug only).
