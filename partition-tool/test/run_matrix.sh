@@ -2,13 +2,17 @@
 # Run every target zip against an image of every known layout, plus
 # negative cases. Image FILES only; the bundled ARM sgdisk runs under
 # qemu-arm (binfmt_misc) inside bwrap, with blkshim.py answering the
-# block-size ioctls (see tissot_super_zip/README.md).
+# block-size ioctls (see ../README.md).
 #   test/run_matrix.sh <scratch dir> [source ...]
+#   GPT_BASE   dir with gpt_primary.bin + gpt_backup.bin dumped from your
+#              phone (any known layout); the images are built from it
+#   GPT_SUPER  optional: the same dump taken after repartitioning to
+#              super; enables the round-trip tests
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOL=$(dirname "$HERE")
 OUT=$TOOL/out
-BASE=$HOME/development/kernel/tissot_gpt_20261202-pre-super
+BASE=${GPT_BASE:?set GPT_BASE to a GPT dump directory}
 G="python3 -I $HERE/gpttool.py"
 W=${1:?scratch dir}; shift
 mkdir -p "$W"
@@ -47,12 +51,12 @@ for s in $SOURCES; do
 	done
 done
 
-if [ -z "${*:-}" ]; then
+if [ -z "${*:-}" ] && [ -n "${GPT_SUPER:-}" ]; then
 	echo "== round trip: real super table -> every layout -> super"
 	for t in stock 4gb-treble-userdata reclaim; do
 		rm -f "$W/rt.img"
 		truncate -s $((122142720 * 512)) "$W/rt.img"
-		P=$HOME/development/kernel/tissot_gpt_20261202-post-super
+		P=$GPT_SUPER
 		dd if=$P/gpt_primary.bin of="$W/rt.img" conv=notrunc status=none
 		dd if=$P/gpt_backup.bin of="$W/rt.img" bs=512 seek=$((122142720 - 33)) conv=notrunc status=none
 		cp --sparse=always "$W/rt.img" "$W/rt0.img"

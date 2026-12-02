@@ -141,7 +141,9 @@ Otherwise it reboots to recovery.
 ## Tests (`test/`)
 
 `test/run_matrix.sh <scratch dir>` builds sparse 62.5 GB image files from the
-phone's real GPT (`tissot_gpt_20261202-pre-super`). `gpttool.py make`
+phone's real GPT (`GPT_BASE=<dir>`, holding `gpt_primary.bin` and
+`gpt_backup.bin`; `GPT_SUPER=<dir>` adds the round-trip tests from a
+post-repartition dump). `gpttool.py make`
 rewrites the variable entries into each layout and recomputes the CRCs. The
 runner then runs the shipped script, with the **bundled ARM sgdisk** under
 `qemu-arm` in `bwrap`, against every image. `blkshim.py` answers the block
