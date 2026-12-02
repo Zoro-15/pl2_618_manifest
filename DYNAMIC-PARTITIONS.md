@@ -14,8 +14,58 @@ flash sequence, and a checklist for doing the same on another device.
 | userdata | 55.09 GB (45.24 GB in October 2026, about the stock size again) |
 | Flashed | 2026-12-02, slot A, release-keys, boot_completed in ~70 s |
 
+## 0. Start here: other Mi A1 users
+
+The zips used on this phone (sections 4 and 8) only accept the exact table
+they were written for. If you have a Mi A1 and want the same result, or want
+to go back, use the generic partition tool in
+`~/development/kernel/tissot_partition_tool/`. It's one script, with one
+recovery zip per target layout:
+
+| Zip | Layout |
+|---|---|
+| `tissot-gpt-to-stock.zip` | stock: 3 GiB system_a/b, no vendor |
+| `tissot-gpt-to-treble-system.zip` | Tissot Manager Treble, system shrunk |
+| `tissot-gpt-to-treble-userdata.zip` | Tissot Manager Treble, userdata shrunk |
+| `tissot-gpt-to-4gb.zip` | `Xiaomi_mi_a1_4GB_System.zip` applied on stock |
+| `tissot-gpt-to-4gb-treble-system.zip` | 4 GB zip applied on treble-system |
+| `tissot-gpt-to-4gb-treble-userdata.zip` | 4 GB zip applied on treble-userdata (this phone in October) |
+| `tissot-gpt-to-reclaim.zip` | 4 GiB system_a/b without the wasted 6 GiB |
+| `tissot-gpt-to-super.zip` | dynamic partitions (this guide) |
+
+Each zip accepts any of these layouts as its starting point, plus Tissot
+Manager dual-boot and any other arrangement of the same entries. The only
+condition: the fixed partitions (bootloaders, modem, EFS, boot, persist ...
+logdump) must be at their stock sectors. It names the layout it found, keeps
+each partition's type, GUID and slot attributes by name, writes everything
+in one sgdisk call and verifies the result.
+
+So the start for anyone is:
+
+1. Back up your GPT with `dd` (two commands, see the tool's README). That
+   backup is the only exact way back.
+2. From any recovery with a root shell, flash `tissot-gpt-to-super.zip`.
+3. Continue with step 4 of section 8 (fastbootd: format `/metadata`, flash
+   super, set the slot, Format Data).
+
+To go back later, flash the zip for the layout you want, for example
+`-to-reclaim` or `-to-4gb-treble-userdata`, or `dd` your backup. Every
+conversion erases userdata and the system/vendor/super contents.
+
+The tool was tested on image files built from this phone's real GPT
+(84 passed, 0 failed):
+
+- every one of 9 source layouts to each of the 8 targets, checked by an
+  independent parser;
+- round trips from the phone's real super table to stock, 4 GB and reclaim
+  and back;
+- five malformed tables, all refused with the image unchanged.
+
+It hasn't been run on a phone yet.
+
 Contents:
 
+0. [Start here: other Mi A1 users](#0-start-here-other-mi-a1-users)
 1. [Partition tables](#1-partition-tables)
 2. [How each table came about](#2-how-each-table-came-about)
 3. [Device constraints that shaped the design](#3-device-constraints-that-shaped-the-design)
@@ -34,8 +84,9 @@ Contents:
 
 Each row is the same eMMC on one linear scale, sectors 0 to 36,000,000
 (17.2 GiB), one character per 500,000 sectors (~244 MiB). Past the right edge
-(`>`) everything is `userdata` up to sector 122,142,686. Rows A and B are
-reconstructed (see section 2); C, D and E come from GPT dumps of the phone.
+(`>`) everything is `userdata` up to sector 122,142,686. Rows A and B come
+from Tissot Manager's source (see section 2); C, D and E come from GPT dumps
+of the phone.
 
 ```
 GiB           0       1.9     3.8     5.7     7.6     9.5     11.4    13.4    15.3   17.2
@@ -70,13 +121,13 @@ full).
 
 ### Sector table for the moved entries
 
-| # | Name | A stock (inferred) | C Oct 2026 | D reclaim | E super |
+| # | Name | A stock | C Oct 2026 | D reclaim | E super |
 |---|---|---|---|---|---|
-| 25 | system_a | ≈1,185,792–7,477,247 | 17,007,634–25,396,241 | 14,551,040–22,939,647 | 1,187,840–1,189,887 (1 MiB stub) |
-| 26 | system_b | ≈7,477,248–13,768,703 | 25,396,242–33,784,849 | 1,185,792–9,574,399 | 1,185,792–1,187,839 (1 MiB stub) |
+| 25 | system_a | 1,185,792–7,477,247 | 17,007,634–25,396,241 | 14,551,040–22,939,647 | 1,187,840–1,189,887 (1 MiB stub) |
+| 26 | system_b | 7,477,248–13,768,703 | 25,396,242–33,784,849 | 1,185,792–9,574,399 | 1,185,792–1,187,839 (1 MiB stub) |
 | 50 | vendor_a → super | — | 14,550,032–15,778,832 | 9,574,400–10,803,199 | **super** 1,189,888–13,893,631 |
 | 51 | vendor_b | — | 15,778,834–17,007,633 | 10,803,200–12,031,999 | deleted |
-| 49 | userdata | ≈14,550,032–122,142,686 | 33,784,850– (45.24 GB) | 22,939,648– (50.79 GB) | 14,551,040– (55.09 GB) |
+| 49 | userdata | 14,550,032–122,142,686 | 33,784,850– (45.24 GB) | 22,939,648– (50.79 GB) | 14,551,040– (55.09 GB) |
 | 52 | (unnamed) | — | — | 0–0, zero GUID | deleted |
 
 Unchanged neighbours: boot_b 1,052,672–1,183,743, devinfo 1,183,744–1,185,791,
@@ -84,19 +135,45 @@ persist 13,893,632–13,959,167, logdump 14,418,960–14,550,031.
 
 ## 2. How each table came about
 
-### A. Stock (inferred)
+### A. Stock
 
 Android One A/B: two 3 GiB `system` slots between `devinfo` and `persist`, no
-vendor partition (pre-Treble), `userdata` right after `logdump`. No dump of the
-stock table survives. The positions follow from table C: the 6.06 GiB gap
-between `devinfo` and `persist` is where the old system slots were, and the
-first carved vendor partition starts on the sector right after `logdump`.
+vendor partition (pre-Treble), `userdata` right after `logdump`. No dump of
+this phone's stock table survives. The sectors come from the `constants.sh` of
+CosmicDan's Tissot Manager (`android_device_xiaomi_tissot`,
+`recovery/root/tissot_manager/`), which detects the stock table by them:
 
-### B. Treble vendor carve-out (inferred)
+```sh
+system_a_partstart=1185792      system_a_stock_partend=7477247
+system_b_partstart=7477248      system_b_stock_partend=13768703
+userdata_stock_partstart=14550032
+```
 
-To run Treble ROMs, a vendor zip shrank `userdata` from the front and created
-`vendor_a` (1,228,801 sectors) and `vendor_b` (1,228,800) at its old start. The
-odd sizes and the one-sector gap at 15,778,833 are that zip's arithmetic.
+They match what table C implies: the 6.06 GiB gap between `devinfo` and
+`persist` is the old system space, and the first carved vendor partition
+starts right after `logdump`. The 61 MiB between `system_b` and `persist`
+(13,768,704–13,893,631) was unallocated in stock too.
+
+### B. Treble vendor carve-out (Tissot Manager)
+
+Tissot Manager, an Aroma tool in CosmicDan's TWRP, offered two Treble
+layouts, plus a dual-boot variant of the second:
+
+- **Shrink system:** each system slot gives up its last 600 MiB, giving
+  system_a 1,185,792–6,248,447, vendor_a 6,248,448–7,477,247, system_b
+  7,477,248–12,539,903 and vendor_b 12,539,904–13,768,703. Userdata stays
+  stock.
+- **Shrink userdata** (this phone): vendor_a 14,550,032–15,778,832 (1,228,801
+  sectors), vendor_b 15,778,834–17,007,633 (1,228,800), userdata from
+  17,007,634. The odd sizes and the one-sector gap at 15,778,833 are in its
+  constants.
+- **Dual-boot:** shrink userdata, then split userdata into `userdata_a` (p49)
+  and `userdata_b` (p52). That may explain how this phone ended up with an
+  entry 52, although ours carried no name and no sectors.
+
+It created partitions with plain `sgdisk --new` and `--change-name`, so they
+got sgdisk's default Linux data type GUID. On this phone, system, vendor and
+userdata all have that type. The bootloader only looks at names.
 
 ### C. 4 GB system zip: the October 2026 layout (measured)
 
@@ -489,6 +566,8 @@ vendor contents are gone. If IMEI or MACs are ever lost, restore `modemst1`,
   images to separate partitions.
 
 ## 12. Doing this on your device
+
+For another Mi A1, use the generic tool (section 0). For a different device:
 
 1. **Map the disk.** Dump and decode both GPT copies. List the entries that
    never move, anything the bootloader looks up by name, and what changes on a
