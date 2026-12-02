@@ -7,8 +7,10 @@ with Virtual A/B compression, so updates install in the background to the
 other slot.
 
 This repository holds everything outside the device trees: build guide,
-partition tool, patches for other projects, the scripts used here, and the
-full development log.
+partition tool, patches for other projects, the scripts I use, and my
+development log. The device-specific changes themselves are in the
+device-tree and kernel repositories, with a commit message explaining each
+one.
 
 **Status (2026-12-02):** the port works. It boots to the home screen with
 release-signed builds; OTAs from Settings → Updater → Local update install
@@ -22,12 +24,37 @@ last denials are fixed.
 | Build the ROM | [docs/building.md](docs/building.md) |
 | Repartition your phone for it (required) | [docs/dynamic-partitions.md](docs/dynamic-partitions.md), then [partition-tool/](partition-tool/README.md) |
 | Go back to stock, Treble, 4 GB or reclaim layout | [partition-tool/](partition-tool/README.md) |
-| See why something is the way it is | [LOG.md](LOG.md), dated entries with evidence |
+| Follow how I went at it, bug by bug and step by step | [LOG.md](LOG.md) |
 | See how the port's runtime fixes became device-tree changes | [docs/integration-plan.md](docs/integration-plan.md) |
 
-> **Warning.** Repartitioning rewrites the GPT and erases `userdata`. Back up
-> your partitions (the guide shows how) and keep a working recovery and
-> fastboot. A mistake can leave the phone needing EDL.
+## Disclaimer
+
+```
+/*
+ * Your warranty is now void. (It's a 2017 phone. It was void anyway.)
+ *
+ * I am not responsible for bricked devices, dead SD cards, lost IMEIs,
+ * thermonuclear war, or you getting fired because the alarm app failed.
+ * Please do some research if you have any concerns about features
+ * included in this ROM before flashing it! YOU are choosing to make
+ * these modifications, and if you point the finger at me for messing
+ * up your device, I will laugh at you. Ha ha.
+ */
+```
+
+In plain words:
+
+- The partition tool **rewrites your GPT and wipes `userdata`**. Back up
+  everything first (the guide shows how), especially `persist`, `modemst1`,
+  `modemst2` and `fsg`: lose those and your IMEI and MACs go with them.
+- Keep a working fastboot and recovery. A mistake can leave you needing
+  EDL, and EDL is not a fun weekend.
+- This runs a kernel that Xiaomi never shipped, on a phone Xiaomi forgot
+  about years ago. Some things work better than stock, some don't work yet.
+  SELinux is still permissive.
+- "It worked on my phone" is the only guarantee here.
+- Bug reports with logs (`adb logcat`, `dmesg`) are welcome. "Doesn't
+  work, fix it" without logs gets the same treatment as an unsigned zip.
 
 ## Repository layout
 
@@ -40,8 +67,8 @@ last denials are fixed.
 | [`local_manifests/tissot.xml`](local_manifests/tissot.xml) | repo manifest for the device, vendor, hardware and kernel trees |
 | [`patches/`](patches) | Changes to LineageOS/AOSP projects that aren't in the device trees (apply after `repo sync`) |
 | [`scripts/`](scripts) | Kernel staging, timed build probes, tree pruning |
+| [`LOG.md`](LOG.md) | My development log, oldest first: each bug, what I tried, what the evidence showed, and the prompt I gave the AI assistant next |
 | [`extras/zram-recomp/`](extras/zram-recomp/README.md) | Optional zram idle-page zstd recompression, not part of the ROM |
-| [`LOG.md`](LOG.md) | The development log, oldest first |
 
 ## Related repositories
 
@@ -62,14 +89,14 @@ started from [Evolution-X-Devices](https://github.com/Evolution-X-Devices).
 |---|---|
 | `scripts/stage-kernel.sh <run> [tree]` | Copy a finished kernel build (image, modules in load order, ramdisk firmware) into `device/xiaomi/tissot-kernel/`. `KERNEL_REPO=`, `FIRMWARE_DIR=` or `FIRMWARE_IMAGE=` |
 | `scripts/build-probe.sh [target] [variant]` | Timed build of one target with memory-pressure sampling into `logs/`. `LOS=`, `JOBS=`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=` |
-| `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong, to cut analysis memory (see LOG 2026-11-28) |
+| `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong, to cut analysis memory |
 | `partition-tool/build.sh` | Build the GPT conversion zips into `partition-tool/out/` |
 | `partition-tool/test/run_matrix.sh` | Test every layout pair on disk images |
 
 ## What isn't here
 
-- Build logs and boot captures (`logs/`, about 120 MB, gitignored). `LOG.md`
-  quotes the parts that matter.
+- Build logs and boot captures (`logs/`, about 120 MB). `LOG.md` quotes
+  the parts that matter.
 - Images, zips and partition backups: they are device-specific and some
   hold per-device data (`persist`, `modemst`, IMEI).
 - Signing keys.
