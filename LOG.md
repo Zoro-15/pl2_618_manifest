@@ -1,7 +1,14 @@
 # Log
 
-Newest entry last. Each entry says what was done, what was found (with the
-file or command it came from), and what is unverified.
+My development log for this port, newest entry last. Each entry says what
+was done, what was found (with the file or command it came from), and what
+is unverified.
+
+I did this with an AI coding assistant (Claude Code) doing most of the
+building, flashing and debugging from my prompts. Lines marked **Prompt:**
+summarise what I asked it to do next, so you can follow how I steered it
+from one bug or step to the next. Paths and sizes are from my machine; yours will
+differ.
 
 Renamed since these entries were written: `PLAN.md` is now
 `docs/integration-plan.md`, `DYNAMIC-PARTITIONS.md` is
@@ -39,7 +46,7 @@ wiki's build pages give 64 GB for lineage-21 and later
 report success with SSD swap
 (https://dev.to/merinorus/building-android-roms-on-limited-ram-zram-vs-zswap-comparison-42jd).
 
-**Decision (user): kernel = 6.18 port, branch `6.18-lts`**, worktree
+**Prompt:** build on the 6.18 port kernel. **Decision: kernel = 6.18 port, branch `6.18-lts`**, worktree
 `/home/kurision/development/kernel/ack-kgsl-618` (HEAD `19314234b509`).
 Move what the diag ramdisk does at runtime into the device tree and
 policy, and change things as the build and boots demand.
@@ -180,7 +187,7 @@ low-RAM gist (https://gist.github.com/verNANDo57/9c14d529d91e79f3b42fa6bd7b9eba8
 
 ## 2026-11-28 — zram enlarged (live)
 
-User added a second zram device during the build (07:56 UTC):
+I added a second zram device during the build (07:56 UTC):
 `/dev/zram1` 24 GB zstd, priority 100, alongside `/dev/zram0` 15.4 GB.
 Not persistent; the permanent drop-in
 `/etc/systemd/zram-generator.conf.d/99-build.conf` (`zram-size = ram * 2.5`)
@@ -189,7 +196,7 @@ had been in zram0 (10.9 GB stored in 1.4 GB).
 
 ## 2026-11-28 — scheduler switch, memory ceiling, ccache
 
-- User switched `sda` from `kyber` to `mq-deadline` at about 08:19 UTC.
+- I switched `sda` from `kyber` to `mq-deadline` at about 08:19 UTC.
   Measured after: 105-116 reads/s, still 100% busy; the workload had
   moved to `ntfs_readdir` at the same time, so the before/after numbers
   (172 reads/s before) are not comparable. Effect unproven.
@@ -304,7 +311,7 @@ the subdirectories of `test/` except `app_compat` (30 entries now).
 
 ## 2026-11-28 — full ROM build (bacon) attempts
 
-Run 3 (bootimage, 10:29 UTC) was stopped by Claude Code's low-memory
+Run 3 (bootimage, 10:29 UTC) was stopped by the AI assistant's low-memory
 reaper for idle background shells at ~10:37 (MemAvailable ~205 MB, swap
 3.7 of 89 GB used, PSI ~0): a false alarm from page cache. Builds now run
 in tmux session `losbuild`, outside the reaper.
@@ -394,11 +401,11 @@ host-tool consumers found: PlatformComposeCore and mechanics-compose
 Change: keep platform_testing and device/generic/goldfish; prune cts
 children except libs and build. 36 entries. Needs a re-analysis.
 
-- 01:5x local: per the user, dropped pruning entirely (`prune-tree.sh undo`, 0 markers) for a genuine full build. build-probe then unsets ALLOW_MISSING_DEPENDENCIES. GOGC=200 kept, JOBS=10.
+- 01:5x local: **Prompt:** drop the tree pruning and do a complete full build. Dropped pruning entirely (`prune-tree.sh undo`, 0 markers) for a genuine full build. build-probe then unsets ALLOW_MISSING_DEPENDENCIES. GOGC=200 kept, JOBS=10.
 
 ## 2026-11-29 — repo sync before the next full build
 
-User asked to resync the source. Stopped the bacon build at ~01:54 local
+**Prompt:** resync the source tree before the next full build. Stopped the bacon build at ~01:54 local
 (still in dumpvars). Checked first:
 - No `.repo/local_manifests/`: device/xiaomi/{tissot,msm8953-common},
   vendor/xiaomi/* and the `kernel/xiaomi/msm8953` symlink are outside the
@@ -447,7 +454,7 @@ https://lore.kernel.org/lkml/alpine.DEB.2.20.2109030047330.23375@tuxera.com/
 Soong supports keep-going (`m -k N`, build/soong/ui/build/config.go:1262,
 passed to ninja/siso in ninja.go:192); not used.
 
-User chose: out/ on an ext4 image file (not a partition).
+**Prompt:** move out/ to an ext4 image file rather than a new partition.
 - `New Volume/lineageos-out.ext4`, 300 GB, `mkfs.ext4 -L los-out -m 0
   -O ^has_journal -E root_owner=1000:1000`. ntfs3 allocated the full
   300 GB (not sparse): free space 409 GB -> 109 GB.
@@ -456,8 +463,8 @@ User chose: out/ on an ext4 image file (not a partition).
 - scripts/mount-tree.sh now also loop-mounts the image at
   /tmp/lineageos/out (noatime).
 - mkfs on the image was slow (~80 MB/s, in-kernel writes, mkfs wchar 4 KB): ntfs3 zero-fills a file up to any written offset (NTFS valid data length), and mke2fs writes backup superblocks across the whole 300 GB, so the full file is zero-written once. First run (with discard) killed at ~100 GB; rerun with nodiscard,lazy_itable_init=1 does the same fill. One-time cost, ~1 h.
-- 12:4x local: reverted the ext4 out/ image at the user's request (they
-  will free the SSD and move the tree there): image deleted (free space
+- 12:4x local: **Prompt:** undo the ext4 out/ image; the tree moves to the
+  SSD once I free space there. Reverted: image deleted (free space
   back to 409 GB), old NTFS out/ moved back to lineageos/out,
   mount-tree.sh restored to the bind mount only. No build running.
   Space estimate for the SSD: source ~210 GB + out/ 150-200 GB
@@ -465,7 +472,7 @@ User chose: out/ on an ext4 image file (not a partition).
 
 ## 2026-12-01 — tree moved to the NVMe (ext4)
 
-The user shrank the NVMe NTFS partition (Games) and made a 465 GiB ext4
+I shrank an NTFS partition on the NVMe and made a 465 GiB ext4
 partition, `nvme1n1p5`, label `android`, mounted at `~/android`
 (fstab, `noatime,nofail`). New tree: `~/android/lineageos`.
 
@@ -911,6 +918,13 @@ keeps that region reserved because the display IOMMU can still read it.
 
 ## 2026-12-02 (evening) — PORT SUCCESSFUL: LineageOS 24 on 6.18, release-signed, dynamic partitions + Virtual A/B
 
+**Prompts, in order:**
+1. Repartition the eMMC to the super layout and flash the dynamic build.
+2. Do the repartition from my own OrangeFox build on the 6.18 kernel
+   (the stock OrangeFox image boots without adb).
+3. First boot without GApps; I format data from recovery.
+4. Verify the result and record the port as successful.
+
 Milestone: the Mi A1 runs LineageOS 24 (Android 17) on the 6.18.66 port
 kernel as a daily-usable, release-signed ROM on a repartitioned eMMC with
 dynamic partitions and Virtual A/B (compressed). Verified on the phone
@@ -945,6 +959,20 @@ with a SIM, off-machine backup copies.
 
 ## 2026-12-02 (night) — first Virtual A/B OTA: slot A -> B, no wipe
 
+**Prompts, in order:**
+1. Investigate the remaining SELinux denials. All builds from now on are
+   dynamic-partition builds.
+2. Write a full report of the move from the original partition table to
+   dynamic partitions and Virtual A/B, detailed enough for another
+   developer to repeat it on their device (docs/dynamic-partitions.md).
+3. Turn the repartition scripts into a generic tool for other users, with
+   reverse conversions to every earlier layout (stock, Treble, 4 GB,
+   reclaim), and test each one on disk images carrying those layouts
+   (partition-tool/, 84/84).
+4. Test a Virtual A/B OTA, installed through Settings → Updater → Local
+   update (the AOSP update_engine_client isn't in the build; the Updater
+   app is).
+
 Build 20261202T144343Z (dynpart + sepolicy-denials + firmware_load +
 system_app audio client), rc=0 in 1h38m. Installed on the running phone
 with Settings -> Updater -> Local update (full release-signed OTA zip):
@@ -968,3 +996,47 @@ the snapuserd handover; vendor_init setting camera.display.lmax (unlabeled
 camera.* props in vendor.prop); untrusted_app_34 = DevCheck reading
 properties (app behaviour, left alone). Fixes in msm8953-common dynpart
 working tree, uncommitted until the next build passes.
+
+## 2026-12-02 (late night) — OTA both directions, camera props, public repo
+
+**Prompts, in order:**
+1. Push the tested device-tree commits.
+2. Make this notes repository a proper public repo with a README, so
+   other Mi A1 users can follow it; decide what belongs in it.
+3. Keep it free of anything machine- or conversation-specific, write the
+   docs from my perspective, and add a disclaimer.
+4. Keep the commit history and this log public, with the conversation
+   turned into short prompt summaries.
+
+OTA in the other direction: build 20261202T165032Z (snapuserd handover rules
+for the kernel domain + first camera prop labels), installed from slot B
+with Settings → Updater → Local update. Booted on slot A, merge completed,
+update state none. The three kernel-domain denials from the first OTA boot
+are gone.
+
+Two vendor_init denials remained, both from the camera labels:
+`camera_prop` (a vendor_restricted_prop from the qcom legacy policy) was
+not settable by vendor_init, and `media.camera.ts.monotonic` was still
+default_prop. Fix: `set_prop(vendor_init, camera_prop)` plus the label.
+Build 20261202T171847Z, installed as an OTA from slot A: booted on slot B, merge
+completed, no camera denials. Committed and pushed to
+lineageos-24-dynpart (msm8953-common 24b4897, 5e86f52).
+
+That boot then showed `vidc.enc.dcvs.extra-buff-count` (vendor_init ->
+default_prop): permissive logs only the first denial per source, target and
+permission, so each fix uncovers the next property. `getprop -Z` against
+vendor.prop lists 23 properties vendor_init sets that are still
+default_prop: media/mm/vidc/av (video and audio), rild.libpath/libargs
+and persist.rild.nitz_* (radio), persist.hwc.mdpcomp.enable,
+persist.timed.enable, persist.data.netmgrd.qos.enable, and
+DEVICE_PROVISIONED, ro.fm.transmitter, persist.qfp (likely dead). In
+enforcing all of these would be dropped silently, rild.libpath included,
+so they are the next job before an enforcing build. untrusted_app_34
+reading every property context is the DevCheck app, left alone.
+
+Repo: this directory is now github.com/kurision/tissot-lineageos (public):
+README with disclaimer, docs/building.md, docs/dynamic-partitions.md,
+partition-tool/, local_manifests/tissot.xml, patches/, scripts/. Scripts
+take paths from the environment; stage-kernel.sh takes FIRMWARE_DIR (the
+ramdisk firmware matches the phone's modem partition byte for byte, so
+users pull their own). Commit messages were cleaned of session links.
