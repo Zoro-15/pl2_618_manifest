@@ -3,6 +3,11 @@
 Newest entry last. Each entry says what was done, what was found (with the
 file or command it came from), and what is unverified.
 
+Renamed since these entries were written: `PLAN.md` is now
+`docs/integration-plan.md`, `DYNAMIC-PARTITIONS.md` is
+`docs/dynamic-partitions.md`. `scripts/mount-tree.sh` (HDD tree only) was
+removed.
+
 ## 2026-11-28 — survey and decisions
 
 **Tree state.**
