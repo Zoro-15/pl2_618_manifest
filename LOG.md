@@ -1069,12 +1069,12 @@ fusion). Two causes:
   the kernel gets only the timer half: `drivers/misc/qcom-sensors-ssc.c`,
   `CONFIG_QCOM_SENSORS_SSC` (kernel e7482a37ea1b).
 
-Prop cleanup: of the 23 vendor.prop entries vendor_init couldn't set,
-nothing on this ROM reads 22 (old rild libpath/nitz, hwc mdpcomp, timed,
+Prop cleanup: nothing on this ROM reads the vendor.prop entries
+vendor_init couldn't set (old rild libpath/nitz, hwc mdpcomp, timed,
 netmgrd qos, vidc/av/mm/mmp media flags, DEVICE_PROVISIONED,
 ro.fm.transmitter, persist.qfp), so I dropped them together with the
-`vendor.rild.libpath` trigger. `media.stagefright.audio.sink` moved to
-system.prop (msm8953-common ae36cb5).
+`vendor.rild.libpath` trigger. `media.stagefright.audio.sink`, which
+is read, moved to system.prop (msm8953-common ae36cb5).
 
 Build 20261203-0019, installed as an OTA from slot A: booted on slot B,
 merge completed. `ro.soc.model` is MSM8953, `/dev/sensors` exists,
