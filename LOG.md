@@ -903,3 +903,37 @@ vendor_bluetooth_prop) and ueventd's coldboot walk into
 such as service-wifi to verify). SystemUI stays speed (ART README and
 source.android.com advise it). Freeing cont-splash was dropped: upstream
 keeps that region reserved because the display IOMMU can still read it.
+
+## 2026-12-02 (evening) — PORT SUCCESSFUL: LineageOS 24 on 6.18, release-signed, dynamic partitions + Virtual A/B
+
+Milestone: the Mi A1 runs LineageOS 24 (Android 17) on the 6.18.66 port
+kernel as a daily-usable, release-signed ROM on a repartitioned eMMC with
+dynamic partitions and Virtual A/B (compressed). Verified on the phone
+(slot A, boot_completed at 70 s, release-keys):
+
+- **Partitions:** super 6203 MiB (system, system_ext, product with 1.5 GiB
+  free for GApps, vendor; 4.1 GB used), system_a/b kept as 1 MiB stubs for
+  LK, userdata 55 GB (f2fs, 51 GB usable). Zip:
+  ~/development/kernel/tissot_super_zip (17/17 image tests, deletes stray
+  GPT entry 52), run from our repacked 6.18 OrangeFox. GPT/boot/misc
+  backups: ~/development/kernel/tissot_gpt_20261202-pre-super, -post-super.
+- **Boot/recovery:** kernel turns LK's skip_initramfs into
+  androidboot.force_normal_boot=1 (kernel 4956f9450eeb), so Lineage
+  recovery is reachable; recovery adb fixed (UDC 7000000.usb); fastbootd
+  works (flashed super through it).
+- **Signing:** own release keys (vendor/lineage-priv/keys, inline), stock
+  Xiaomi fingerprint for Play certification.
+- **Working:** display, touch, Wi-Fi (wcn36xx), audio DSP, modem, mobile
+  data path (ipa2-lite + rmnet; data call untested without SIM data),
+  GPS with XTRA (loc_launcher groups), zram 50%, CNE IFactory 2.3.
+- **Kernel:** 6.18-lts b49cc49aec38 (6.18.66 + android17-6.18-lts),
+  tagged v1.2.30-force-normal-boot (CI built; release publish blocked on
+  the workflow fix 550d3fb40374, needs gh `workflow` scope).
+- **ROM trees:** ack-6.18 pushed to kurision forks (lineageos-24 @
+  msm8953-common 303c6d4, tissot 6c28e5f); the phone now takes builds from
+  branch `dynpart` (super layout), not yet pushed.
+
+Open: SELinux still permissive (8 denials left; fixes parked on
+`sepolicy-denials` plus a new vendor firmware_load rule), first Virtual
+A/B OTA test, NikGApps (needs a Format Data), enforcing build, data call
+with a SIM, off-machine backup copies.
