@@ -1,0 +1,13 @@
+# zstd must be registered before swapon_all sizes zram0.
+on post-fs-data
+    write /sys/block/zram0/recomp_algorithm algo=zstd
+
+service zram_recomp /vendor/bin/zram-recomp.sh
+    class late_start
+    user root
+    group root
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start zram_recomp

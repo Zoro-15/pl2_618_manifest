@@ -1,0 +1,9 @@
+type zram_recomp, domain;
+type zram_recomp_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(zram_recomp)
+
+allow zram_recomp vendor_shell_exec:file rx_file_perms;
+allow zram_recomp vendor_toolbox_exec:file rx_file_perms;
+allow zram_recomp sysfs_zram:dir search;
+allow zram_recomp sysfs_zram:file rw_file_perms;

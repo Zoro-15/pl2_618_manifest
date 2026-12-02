@@ -1,0 +1,2 @@
+# zram, sized by the tissot-zram-recomp module (ROM default: zramsize=75%)
+/dev/block/zram0             none         swap    defaults     zramsize=4294967296,max_comp_streams=4,swapprio=10,notrim

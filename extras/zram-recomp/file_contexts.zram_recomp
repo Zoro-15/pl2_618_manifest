@@ -1,0 +1,1 @@
+/(vendor|system/vendor)/bin/zram-recomp\.sh    u:object_r:zram_recomp_exec:s0
