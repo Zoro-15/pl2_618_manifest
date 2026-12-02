@@ -937,3 +937,29 @@ Open: SELinux still permissive (8 denials left; fixes parked on
 `sepolicy-denials` plus a new vendor firmware_load rule), first Virtual
 A/B OTA test, NikGApps (needs a Format Data), enforcing build, data call
 with a SIM, off-machine backup copies.
+
+## 2026-12-02 (night) — first Virtual A/B OTA: slot A -> B, no wipe
+
+Build 20261202T144343Z (dynpart + sepolicy-denials + firmware_load +
+system_app audio client), rc=0 in 1h38m. Installed on the running phone
+with Settings -> Updater -> Local update (full release-signed OTA zip):
+
+- update_engine: DownloadAction kSuccess in ~11 min (VABC partition writer,
+  lz4; COW images product 648 MB, system 228 MB, system_ext 210 MB),
+  FilesystemVerifierAction kSuccess, PostinstallRunnerAction kSuccess;
+  snapshot state "unverified", snapuserd + userspace snapshots + io_uring.
+- Reboot 22:28:01 -> boot_completed 22:29:17 on slot _b.
+- Merge: "MergeCompleted in 66808ms (resumed 0 times)", update state none.
+  Apps, Downloads and settings kept; Wi-Fi, modem, ADSP, WCNSS up.
+- update_engine logged writer_v2 although the build sets COW v3
+  (misc_info virtual_ab_cow_version=3): open question.
+- Slot 1 LP metadata still lists the *_b-cow partitions after the merge;
+  the next update rebuilds the target metadata.
+
+Denials on the OTA boot (permissive, so only the first of each AVC entry
+is logged): kernel (init before its domain transition) reading
+/metadata/ota/state and searching sysfs_wakeup (misc/ublk-control) during
+the snapuserd handover; vendor_init setting camera.display.lmax (unlabeled
+camera.* props in vendor.prop); untrusted_app_34 = DevCheck reading
+properties (app behaviour, left alone). Fixes in msm8953-common dynpart
+working tree, uncommitted until the next build passes.
