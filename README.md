@@ -1,83 +1,82 @@
-# LineageOS 24 for tissot on the 6.18 port kernel
+# LineageOS 24 on the Xiaomi Mi A1 (tissot) with Linux 6.18
 
-Start here in a new session. This directory is the working record for
-building LineageOS 24.0 (Android 17) for the Xiaomi Mi A1 (`tissot`) with
-the android17-6.18 port kernel, and for moving what the port's diagnostic
-ramdisk does at runtime into the ROM's device tree and SELinux policy.
+LineageOS 24.0 (Android 17) for the Xiaomi Mi A1, running the
+[android17-6.18 port kernel](https://github.com/kurision/tissot-kernel-port)
+instead of the 4.9/4.19 vendor kernels. The phone uses dynamic partitions
+with Virtual A/B compression, so updates install in the background to the
+other slot.
 
-| File | What it holds |
+This repository holds everything outside the device trees: build guide,
+partition tool, patches for other projects, the scripts used here, and the
+full development log.
+
+**Status (2026-12-02):** the port works. It boots to the home screen with
+release-signed builds; OTAs from Settings → Updater → Local update install
+and merge in both slot directions. SELinux is still permissive while the
+last denials are fixed.
+
+## Start here
+
+| You want to | Read |
 |---|---|
-| `README.md` | This file: locations, current state, how to resume |
-| `PLAN.md` | The integration plan: every runtime change the port's `/init` makes, and where it goes in the device tree |
-| `LOG.md` | Dated log of what was done, found and decided, with evidence |
-| `scripts/` | The tools used here (mount, build probes, kernel staging) |
-| `logs/` | Build logs and probes (gitignored) |
+| Build the ROM | [docs/building.md](docs/building.md) |
+| Repartition your phone for it (required) | [docs/dynamic-partitions.md](docs/dynamic-partitions.md), then [partition-tool/](partition-tool/README.md) |
+| Go back to stock, Treble, 4 GB or reclaim layout | [partition-tool/](partition-tool/README.md) |
+| See why something is the way it is | [LOG.md](LOG.md), dated entries with evidence |
+| See how the port's runtime fixes became device-tree changes | [docs/integration-plan.md](docs/integration-plan.md) |
 
-This is a local Git repository with no remote. Commit to it as work
-progresses so later sessions can follow the history.
+> **Warning.** Repartitioning rewrites the GPT and erases `userdata`. Back up
+> your partitions (the guide shows how) and keep a working recovery and
+> fastboot. A mistake can leave the phone needing EDL.
 
-## Locations
+## Repository layout
 
-| What | Where |
+| Path | What |
 |---|---|
-| LineageOS source | `~/android/lineageos` (ext4 partition `nvme1n1p5`, label `android`, 457 GB, fstab mount) |
-| Old HDD copy | `/run/media/kurision/New Volume/lineageos` (NTFS); keep until the SSD build is proven, then delete |
-| Manifest | `lineage-24.0`, platform tag `android-17.0.0_r1` |
-| Device trees | `device/xiaomi/{tissot,msm8953-common}`, from Evolution-X-Devices (not LineageOS) |
-| Vendor blobs | `vendor/xiaomi/{tissot,msm8953-common}` |
-| Kernel source (target) | `/home/kurision/development/kernel/ack-kgsl-618`, branch `6.18-lts` |
-| Kernel build recipe | `porting/tools/build-kernel.sh` in that repo; outputs in its `out/` |
-| Port's diag ramdisk init | `scripts/initramfs-diag/init.c` in the kernel repo |
-| Port's SELinux fragment | `porting/policy/port-genfs-kgsl.cil` in the kernel repo |
-| Latest port boot image | `porting/artifacts/snapshot60/boot-run618-87.img` (base ramdisk from `boot-run618-59.img`) |
+| [`docs/building.md`](docs/building.md) | Sync, patches, kernel staging, build, install, SELinux status |
+| [`docs/dynamic-partitions.md`](docs/dynamic-partitions.md) | From the stock GPT to `super` + Virtual A/B: partition maps, every tree change, flashing steps, OTA test |
+| [`docs/integration-plan.md`](docs/integration-plan.md) | Every runtime change the port's diagnostic `/init` made, and where it went in the device tree |
+| [`partition-tool/`](partition-tool/README.md) | Recovery zips that convert the GPT between any two known layouts, tested on disk images |
+| [`local_manifests/tissot.xml`](local_manifests/tissot.xml) | repo manifest for the device, vendor, hardware and kernel trees |
+| [`patches/`](patches) | Changes to LineageOS/AOSP projects that aren't in the device trees (apply after `repo sync`) |
+| [`scripts/`](scripts) | Kernel staging, timed build probes, tree pruning |
+| [`extras/zram-recomp/`](extras/zram-recomp/README.md) | Optional zram idle-page zstd recompression, not part of the ROM |
+| [`LOG.md`](LOG.md) | The development log, oldest first |
 
-## Current state (2026-11-28)
+## Related repositories
 
-- Source is synced (205 GB used, 432 GB free on the HDD). Not verified that
-  every project synced cleanly.
-- `lineage_tissot.mk` has the Evolution X build-type and GApps lines
-  removed (backup `lineage_tissot.mk.bak`).
-- `kernel/xiaomi/msm8953` links to the 6.18 port repo. The kernel image,
-  modules and ramdisk firmware are staged in `device/xiaomi/tissot-kernel/`
-  by `scripts/stage-kernel.sh` (see its `STAGED` file).
-- Device-tree changes are on branch `ack-6.18` in `device/xiaomi/tissot`
-  and `device/xiaomi/msm8953-common`; `PLAN.md` tracks each item.
-- No build has completed. The 2026-10-17 attempt stalled in Soong analysis
-  under memory pressure (see `LOG.md`).
-- Decision: kernel is the 6.18 port (`6.18-lts`), used as a prebuilt
-  image plus modules, with headers generated from the 6.18 source.
+| Repository | Branch | Role |
+|---|---|---|
+| [kurision/tissot-kernel-port](https://github.com/kurision/tissot-kernel-port) | `6.18-lts` | the kernel (ACK android17-6.18 + MSM8953 support) |
+| [kurision/device_xiaomi_tissot](https://github.com/kurision/device_xiaomi_tissot) | `lineageos-24-dynpart` | device tree |
+| [kurision/device_xiaomi_msm8953-common](https://github.com/kurision/device_xiaomi_msm8953-common) | `lineageos-24-dynpart` | common device tree and SELinux policy |
+| [kurision/vendor_xiaomi_msm8953-common](https://github.com/kurision/vendor_xiaomi_msm8953-common) | `lineageos-24` | vendor blobs (with a netmgrd fix for 6.x) |
 
-## Host constraints
-
-- i7-9750H, 6 cores / 12 threads, 16 GB RAM.
-- Swap: 15.4 GB zram + 15.4 GB `/swap/swapfile` + 32 GB `~/android/swapfile` + 48 GB `~/android/swapfile2` (not in fstab; `sudo swapon -p -1 ~/android/swapfile ~/android/swapfile2` after a reboot).
-- systemd-oomd kills app.slice cgroups at 90% swap used. Start builds outside it: `systemd-run --user --scope --slice=losbuild -- tmux new-session -d -s losbuild "..."`.
-- Tree and `out/` live on the `android` ext4 partition (NVMe), not the root filesystem.
-- Soong analysis of Android 17 needs well over 16 GB; expect it to swap.
-  The HDD makes cache misses expensive once RAM is full.
-
-## Resuming
-
-1. Read `LOG.md` from the bottom up to the last entry.
-2. Read `PLAN.md` for the open items.
-3. Check the extra swapfile is on (`swapon --show`).
-4. Run builds from `~/android/lineageos` (`scripts/build-probe.sh`).
+The `lineageos-24` device-tree branches are the earlier non-super builds,
+for phones still on the old layout. The device trees and vendor blobs
+started from [Evolution-X-Devices](https://github.com/Evolution-X-Devices).
 
 ## Scripts
 
 | Script | Use |
 |---|---|
-| `scripts/mount-tree.sh` | Obsolete (HDD tree only): bind-mounted it at `/tmp/lineageos` |
-| `scripts/stage-kernel.sh <run>` | Copy a status=0 `build-kernel.sh` run (image, modules, ramdisk firmware) into the tree |
-| `scripts/build-probe.sh [target]` | Timed build of one target (default `nothing` = analysis only; e.g. `bootimage`) with memory-pressure sampling into `logs/`; `JOBS=n`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=`; fixes the build env so re-analysis isn't triggered by accident |
-| `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong (`.find-ignore` markers); see LOG 2026-11-28 |
-| `patches/build-soong-SOONG_BUILD_GOGC.patch` | Lets `SOONG_BUILD_GOGC` set soong_build's GC target (`git -C build/soong apply`) |
-| `patches/vendor-lineage-drop-arm64-sigcontext.patch` | clean_headers.sh drops arm64 asm/sigcontext.h for 32-bit code (`git -C vendor/lineage apply`) |
-| `patches/frameworks-base-hwui-round-partial-update-damage.patch` | HWUI rounds partial-update damage to `ro.hwui.damage_align` (`git -C frameworks/base apply`) |
-| `patches/hardware-qcom-caf-msm8953-display-gralloc-libion-6.18.patch` | gralloc links libion on kernel 6.18 (`git -C hardware/qcom-caf/msm8953/display apply`) |
+| `scripts/stage-kernel.sh <run> [tree]` | Copy a finished kernel build (image, modules in load order, ramdisk firmware) into `device/xiaomi/tissot-kernel/`. `KERNEL_REPO=`, `FIRMWARE_DIR=` or `FIRMWARE_IMAGE=` |
+| `scripts/build-probe.sh [target] [variant]` | Timed build of one target with memory-pressure sampling into `logs/`. `LOS=`, `JOBS=`, `CCACHE_DIR=`, `SOONG_BUILD_GOGC=` |
+| `scripts/prune-tree.sh apply\|undo\|status` | Hide directories tissot never builds from Soong, to cut analysis memory (see LOG 2026-11-28) |
+| `partition-tool/build.sh` | Build the GPT conversion zips into `partition-tool/out/` |
+| `partition-tool/test/run_matrix.sh` | Test every layout pair on disk images |
 
-After rebuilding the kernel, re-run `stage-kernel.sh` with the new run name.
+## What isn't here
 
-After `repo sync`: reapply the patches above, and run `git lfs pull` in
-`external/chromium-webview/prebuilt/{arm64,arm}` (repo leaves the webview
-APKs as LFS pointers, which breaks the build).
+- Build logs and boot captures (`logs/`, about 120 MB, gitignored). `LOG.md`
+  quotes the parts that matter.
+- Images, zips and partition backups: they are device-specific and some
+  hold per-device data (`persist`, `modemst`, IMEI).
+- Signing keys.
+- Vendor firmware. You copy it from your own phone (see the build guide).
+
+## Working on this
+
+New sessions resume from the bottom of `LOG.md`. The host notes (16 GB
+RAM, swapfiles, systemd-oomd slice) are under *Host constraints* in the
+[build guide](docs/building.md).

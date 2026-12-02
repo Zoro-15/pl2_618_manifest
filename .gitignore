@@ -1,3 +1,13 @@
+# Build logs and boot captures: large and machine-specific. LOG.md quotes
+# what matters from them.
 logs/
+# Local build artifacts: extracted kernels, ramdisks, test boot images
+out/
+partition-tool/out/
 *.img
 *.zip
+.DS_Store
+__pycache__/
+# Local scratch copies (zram-recomp now lives in extras/)
+rom-integration/
+mods4/
