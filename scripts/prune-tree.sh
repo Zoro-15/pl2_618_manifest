@@ -24,7 +24,7 @@ set -euo pipefail
 TREE=${2:-/tmp/lineageos}
 [ -d "$TREE/build/soong" ] || { echo "error: no tree at $TREE" >&2; exit 1; }
 
-# One directory per line. Keep in sync with LOG.md when changed.
+# One directory per line.
 # A directory that defines a Soong plugin (bootstrap_go_package) whose
 # module types are used outside the pruned set must stay visible:
 # analysis then fails with 'unrecognized module type'.

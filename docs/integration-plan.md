@@ -7,17 +7,17 @@ packaging (`porting/logging/package-diag-boot.py`) makes at boot becomes a
 build-time change in the device tree or SELinux policy instead.
 
 Edits live on branch `ack-6.18` in `device/xiaomi/tissot` and
-`device/xiaomi/msm8953-common` (see `LOG.md` for the commits).
+`device/xiaomi/msm8953-common`; the commit messages there give the details.
 
 Status key: `todo`, `done` (edited in the tree), `verified` (shown on a
-device boot, with the log named in `LOG.md`), `drop` (diag only, not carried).
+device boot), `drop` (diag only, not carried).
 
 ## 1. Kernel wiring
 
 | Item | Port behaviour | Device tree change | Status |
 |---|---|---|---|
 | Kernel image | `build-kernel.sh` builds `out/arch/arm64/boot/Image.gz-dtb` (appended DTB), Clang/LLVM with Rust (`CONFIG_RUST=y`) | Lineage's inline kernel build cannot do Rust. Use `TARGET_FORCE_PREBUILT_KERNEL := true` + `TARGET_PREBUILT_KERNEL` pointing at a staged `Image.gz-dtb`; keep `TARGET_KERNEL_SOURCE` for headers | done |
-| Kernel source path | `kernel/xiaomi/msm8953` -> missing `oc-test` | Repoint at `/home/kurision/development/kernel/ack-kgsl-618`. Headers come from `headers_install` on that tree | done |
+| Kernel source path | `kernel/xiaomi/msm8953` -> missing `oc-test` | Repoint at a checkout of the 6.18 port kernel (`tissot-kernel-port`, `6.18-lts`). Headers come from `headers_install` on that tree | done |
 | gpt-utils BSG | `device.mk` forced the 4.19 `scsi/ufs/ioctl.h` path | Revert 03bb728 so libgptutils uses `scsi/scsi_bsg_ufs.h` (tissot 51a9b8a) | done |
 | uapi headers | Evo X HALs were built against 4.19 headers and run on 6.18 | Generated from 6.18. The tree has `msm_kgsl.h`, `msm_mdp.h`, `msm_ion.h`, the camera `*-legacy.h`; `msm_audio.h` and `msm_ipa.h` are not in `include/uapi`. Expect HAL build failures to show which headers are missing | todo |
 | Modules | 24 entries in `porting/tools/ack-modules.load` (CAF audio `*_dlkm.ko` + USB Wi-Fi), loaded by `/init` from `/ack-modules` before Android init | `BOARD_VENDOR_KERNEL_MODULES` (staged `.ko` files) + `BOARD_VENDOR_KERNEL_MODULES_LOAD`, loaded from `/vendor/lib/modules`. Audio loads later than on the port; check the sound card still binds | done |
@@ -77,11 +77,4 @@ From `porting/policy/port-genfs-kgsl.cil` and the relabel worker:
 | genfscon `soc@0/78b6000.i2c/i2c-2/2-0045/leds`, `/devices/platform/leds/leds` -> `sysfs_leds` | done |
 | `allow kernel sysfs ...`, `allow kernel firmware_file:file read` | for the diag init's child; replace with the MSS start service's own rules | drop |
 | The rest of `genfs_contexts` uses 4.19 `soc/...` paths (spmi, bcl, mss subsys, venus, cci, ...). Port each to its 6.18 path from `ls -Z` on a 6.18 boot and AVC denials | todo |
-| Vendor `file_contexts` sysfs regexes: `soc/...sdhci/mmc_host` -> `soc@0/...` (the port overlay rewrote them; see the diff in `LOG.md`) | todo |
-
-## 6. Build host
-
-| Item | Status |
-|---|---|
-| Soong analysis completes with 16 GB + 31 GB swap (`scripts/analysis-probe.sh`) | todo |
-| If not: larger NVMe swapfile, or `out/` on the NVMe `Games` partition | todo |
+| Vendor `file_contexts` sysfs regexes: `soc/...sdhci/mmc_host` -> `soc@0/...` (the port overlay rewrote them) | todo |

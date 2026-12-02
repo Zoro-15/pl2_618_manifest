@@ -1,8 +1,8 @@
 # Building LineageOS 24 for tissot (6.18 kernel, Virtual A/B)
 
-This builds the ROM the way it's built here: LineageOS 24.0 (Android 17),
-the 6.18 port kernel as a prebuilt, dynamic partitions with Virtual A/B
-compression. The result is a full OTA zip that installs from recovery, or
+This is how I build the ROM: LineageOS 24.0 (Android 17), the 6.18 port
+kernel as a prebuilt, dynamic partitions with Virtual A/B compression. Paths
+and numbers are from my machine; adjust them to yours. The result is a full OTA zip that installs from recovery, or
 from **Settings → System → Updater → Local update** on an earlier build.
 
 > **The phone must be repartitioned first.** The `lineageos-24-dynpart`
@@ -10,24 +10,29 @@ from **Settings → System → Updater → Local update** on an earlier build.
 > layout they don't fit. Read [dynamic-partitions.md](dynamic-partitions.md)
 > and use [partition-tool](../partition-tool/README.md) before flashing.
 
-## 1. Host
+## 1. Build machine
 
-| | Used here | Minimum that worked |
+I build on a laptop. Yours may well be bigger, in which case most of this
+section doesn't apply to you.
+
+| | My machine | What to expect |
 |---|---|---|
-| CPU | i7-9750H, 6C/12T | |
-| RAM | 16 GB | 16 GB **plus** about 60 GB swap. Soong analysis of Android 17 needs well over 16 GB |
-| Disk | ext4 on NVMe, about 460 GB partition | Source about 205 GB, plus out/ and ccache. An HDD works but analysis gets much slower once it swaps |
-| OS | Arch-based (Omarchy) | any distro that builds AOSP |
+| CPU | 6 cores / 12 threads | a full build takes hours; more cores help |
+| RAM | 16 GB | Soong analysis of Android 17 needs well over 16 GB. With 32 GB or more you can skip the swap notes |
+| Disk | an SSD partition for the source, `out/` and ccache | the source is about 205 GB. An HDD works, but analysis gets much slower once it swaps |
+| OS | Arch-based Linux | any distro that builds AOSP |
 
-### On a 16 GB host
+With only 16 GB of RAM:
 
-- Add swap: about 60 GB on top of RAM-sized zram was enough here.
-- If systemd-oomd runs, it may kill the build when swap fills. Start
-  builds in their own slice:
+- Add swap. About 60 GB on top of RAM-sized zram was enough for me.
+- If your distro runs systemd-oomd, it may kill the build when swap fills.
+  I start builds in their own slice:
   `systemd-run --user --scope --slice=<name> -- <build command>`.
-- Keep the tree and `out/` on a fast disk, not an HDD.
+- Keep the tree and `out/` on a fast disk.
 
 ## 2. Source
+
+I keep the tree in `~/android/lineageos`; any path works.
 
 ```sh
 mkdir -p ~/android/lineageos && cd ~/android/lineageos
@@ -97,7 +102,7 @@ building the kernel yourself is the supported route.
 
 The 6.18 kernel loads ADSP, Venus and WCNSS before `/vendor` mounts, so
 these files go into the boot ramdisk. They come from the phone's modem
-partition (the files here matched it byte for byte):
+partition (the ones in my builds match it byte for byte):
 
 ```sh
 mkdir -p ~/tissot-fw/wlan/prima
@@ -132,8 +137,9 @@ m -j10 --skip-soong-tests bacon
 ```
 
 The output is `out/target/product/tissot/lineage-24.0-<date>-UNOFFICIAL-tissot.zip`.
-On this host the first full build took several hours (mostly analysis under
-swap), and an incremental build after a policy change takes about 9 minutes.
+On my machine the first full build took several hours (mostly analysis
+under swap), and an incremental build after a policy change takes about 9
+minutes.
 
 Keep the environment the same between builds. Soong re-runs the full
 analysis when any variable it reads changes (`SKIP_ABI_CHECKS`,
@@ -157,7 +163,7 @@ the 6.18 OrangeFox or the ROM's recovery, flash the zip, then Format Data.
 **Updates:** copy the zip to `/sdcard/Download` and use **Settings → System →
 Updater → Local update**. It installs to the inactive slot as a Virtual A/B
 snapshot. Reboot, and the merge finishes in the background (about 1 minute
-here). `adb shell snapshotctl dump` shows `Update state: merging`, then `none`.
+on my phone). `adb shell snapshotctl dump` shows `Update state: merging`, then `none`.
 
 ## 7. SELinux
 

@@ -7,7 +7,7 @@ algorithm.
 
 **Status:** not part of the device trees or any build in this repo. It was
 carried over as-is and hasn't been verified on the current ROM. The ROM
-itself sizes zram through `mmd` (`mmd.zram.size=50%`, see `LOG.md`).
+itself sizes zram through `mmd` (`mmd.zram.size=50%`).
 
 | File | Goes to | What it does |
 |---|---|---|

@@ -1,11 +1,12 @@
 # Mi A1 (tissot): from fixed partitions to dynamic partitions with Virtual A/B
 
-How a 2017 Android One phone that launched with fixed `system_a/b` partitions
-and no vendor partition ended up running LineageOS 24 (Android 17) from a
-`super` partition with compressed Virtual A/B (VABC). This covers every
-partition table along the way, what was changed in the trees and the kernel
-and why, how the repartition was tested before it touched the phone, the exact
-flash sequence, and a checklist for doing the same on another device.
+How I took my 2017 Android One phone, which launched with fixed
+`system_a/b` partitions and no vendor partition, to LineageOS 24 (Android 17)
+on a `super` partition with compressed Virtual A/B (VABC). It covers every
+partition table along the way, what I changed in the trees and the kernel and
+why, how I tested the repartition before it touched the phone, the exact
+flash sequence I used, and a checklist for doing the same on another device.
+Numbers such as sizes and timings are from my phone; yours may differ.
 
 | | |
 |---|---|
@@ -529,7 +530,7 @@ Wipes userdata. Back up personal data first.
 
 Partitions other than the changed entries never move, so the old table is two
 `dd` commands away. Run them from any recovery shell with the pre-change dump
-(`~/development/kernel/tissot_gpt_20261202-pre-super/`) pushed to `/tmp`:
+(`gpt_primary.bin` and `gpt_backup.bin` from section 8) pushed to `/tmp`:
 
 ```sh
 dd if=/tmp/gpt_primary.bin of=/dev/block/mmcblk0 bs=512 count=34
@@ -539,7 +540,7 @@ sync; reboot recovery
 
 Then Format Data and flash a non-dynamic ROM to both slots; the old system and
 vendor contents are gone. If IMEI or MACs are ever lost, restore `modemst1`,
-`modemst2`, `fsg` and `persist` from `tissot_backup_20261003/img/`.
+`modemst2`, `fsg` and `persist` from your own partition backup.
 
 ## 11. Gotchas
 
