@@ -24,7 +24,7 @@
 set -uo pipefail
 
 NOTES=$(cd "$(dirname "$0")/.." && pwd)
-LOS=${LOS:-/home/kurision/android/lineageos}
+LOS=${LOS:-$HOME/android/lineageos}
 TARGET=${1:-nothing}
 VARIANT=${2:-userdebug}
 JOBS=${JOBS:-4}
