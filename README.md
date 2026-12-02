@@ -74,9 +74,3 @@ started from [Evolution-X-Devices](https://github.com/Evolution-X-Devices).
   hold per-device data (`persist`, `modemst`, IMEI).
 - Signing keys.
 - Vendor firmware. You copy it from your own phone (see the build guide).
-
-## Working on this
-
-New sessions resume from the bottom of `LOG.md`. The host notes (16 GB
-RAM, swapfiles, systemd-oomd slice) are under *Host constraints* in the
-[build guide](docs/building.md).

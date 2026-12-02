@@ -19,18 +19,13 @@ from **Settings → System → Updater → Local update** on an earlier build.
 | Disk | ext4 on NVMe, about 460 GB partition | Source about 205 GB, plus out/ and ccache. An HDD works but analysis gets much slower once it swaps |
 | OS | Arch-based (Omarchy) | any distro that builds AOSP |
 
-### Host constraints (16 GB RAM)
+### On a 16 GB host
 
-- Swap used here: 15.4 GB zram + 15.4 GB `/swap/swapfile` + 32 GB and
-  48 GB swapfiles on the build partition. The last two aren't in fstab;
-  after a reboot, run `sudo swapon -p -1 ~/android/swapfile ~/android/swapfile2`.
-- systemd-oomd kills `app.slice` cgroups at 90% swap used. Start builds
-  outside it: `systemd-run --user --scope --slice=losbuild -- <build command>`.
-- Keep the tree and `out/` on a fast disk, not an HDD. Analysis misses its
-  caches badly once RAM is full.
-- [`scripts/prune-tree.sh`](../scripts/prune-tree.sh) hides projects
-  tissot never builds from Soong. That cut analysis memory before the swap
-  was added; it isn't needed with the swap above.
+- Add swap: about 60 GB on top of RAM-sized zram was enough here.
+- If systemd-oomd runs, it may kill the build when swap fills. Start
+  builds in their own slice:
+  `systemd-run --user --scope --slice=<name> -- <build command>`.
+- Keep the tree and `out/` on a fast disk, not an HDD.
 
 ## 2. Source
 
