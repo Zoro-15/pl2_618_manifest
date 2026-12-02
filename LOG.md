@@ -870,3 +870,36 @@ is 182 MB. system_server is 264 MB PSS and SystemUI 210 MB; both are
 prebuilt with the `speed` filter (Code 138/89 MB). zram is 4 GB (lz4, then
 zstd recompression). Candidates: speed-profile for those two, zram at about
 50–60% of RAM, and freeing the cont-splash carveout.
+
+## 2026-12-02 (later) — mobile data path up, zram 50%, 5 denials left
+
+**Kernel 3d53786c82c2** (6.18-lts fast-forwarded from rmnet-port, staged as
+los-61868): ipa2-lite imported from msm8953-mainline (9886ea448fd4,
+Vladimir Lypak), its clang error paths fixed (fdccafaf6b47), the downstream
+rmnet_ipa ioctls answered (c9aecb64b7a6), the IPA and IOMMU context in DT
+(4d490be49dd0), and RMNET + QCOM_IPA2_LITE as modules (3d53786c82c2). RMNET
+needed ETHERNET and NET_VENDOR_QUALCOMM, which were off; the resolved
+config gains only those three symbols.
+
+**Why netmgrd never linked rmnet_data*:** netmgrd uses the upstream
+rtnetlink rmnet path only for kernel '5'.x or '4'.19+ (its version check is
+at 0x187740); kernel 6 fell back to the CAF rmnet_data netlink (protocol 31,
+EPROTONOSUPPORT) and then looped on RMNET_IOCTL_OPEN of rmnet_data*. A
+separate uname strstr for perf+/qgki/consolidate is not the selector (a
+"-4k-qgki" test kernel changed nothing). Fix: blob_fixup b.ne -> b.lo
+(msm8953-common 012ea68; vendor b9ef8a9). Result: rmnet_ipa0 + ipa_lan0, the
+IPA modem handshake (endpoints 5/4), and rmnet_data0..7 + r_rmnet_data0..8
+at boot. A data call needs a SIM with a data plan (untested; risks: rmnet
+flags, aggregation off, modem IPA filter requests).
+
+**ROM 20261201T224235Z** (logs/boot-20261202-3d5378/): boot_completed,
+no crashes, Wi-Fi, audio, zram 1.75 GB (mmd.zram.size=50%, mmd's default).
+Unique denials 6 -> 5, all new: qcom.bluetooth.soc (now labeled
+vendor_bluetooth_prop) and ueventd's coldboot walk into
+/sys/kernel/debug (dontaudit); both are uncommitted, awaiting a build.
+
+**RAM:** system_server already builds speed-profile when it has a profile
+(Soong default; forcing the product variable would move profile-less jars
+such as service-wifi to verify). SystemUI stays speed (ART README and
+source.android.com advise it). Freeing cont-splash was dropped: upstream
+keeps that region reserved because the display IOMMU can still read it.
