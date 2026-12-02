@@ -444,7 +444,7 @@ Recovery USB: recovery adb and fastbootd need a UDC name; on this kernel it's
 Without it the screen stays black and adb never appears.
 
 Recovery for the repartition step: OrangeFox R12.0 repacked with the same 6.18
-kernel, booted with `fastboot boot` (RAM only). Any recovery with a root shell
+kernel ([download](https://github.com/kurision/tissot-lineageos/releases/latest)), booted with `fastboot boot` (RAM only). Any recovery with a root shell
 and `/dev/block/mmcblk0` works. A dynamic-partition-aware recovery (the ROM's
 own) is only needed afterwards.
 

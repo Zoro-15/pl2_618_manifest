@@ -24,6 +24,7 @@ last denials are fixed.
 | Build the ROM | [docs/building.md](docs/building.md) |
 | Repartition your phone for it (required) | [docs/dynamic-partitions.md](docs/dynamic-partitions.md), then [partition-tool/](partition-tool/README.md) |
 | Go back to stock, Treble, 4 GB or reclaim layout | [partition-tool/](partition-tool/README.md) |
+| Download the partition zips and the 6.18 OrangeFox | [Releases](https://github.com/kurision/tissot-lineageos/releases/latest) |
 | Follow how I went at it, bug by bug and step by step | [LOG.md](LOG.md) |
 | See how the port's runtime fixes became device-tree changes | [docs/integration-plan.md](docs/integration-plan.md) |
 

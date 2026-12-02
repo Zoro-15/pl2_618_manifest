@@ -10,6 +10,10 @@ to its target layout, whatever was done to the phone before:
 - the super zip;
 - any other arrangement of the same partitions.
 
+**Download:** the built zips, their `SHA256SUMS` and the 6.18 OrangeFox
+image are attached to the [latest release](https://github.com/kurision/tissot-lineageos/releases/latest). Or build them yourself
+with `./build.sh`.
+
 It replaces the earlier one-way zips (`tissot_reclaim_zip`,
 `tissot_super_zip`). Those only accept the exact table they were written for.
 
@@ -107,7 +111,9 @@ Otherwise it reboots to recovery.
    Also keep raw copies of `persist`, `modemst1`, `modemst2` and `fsg` (IMEI
    and MACs). Copy your personal data off the phone.
 2. Boot any recovery with a root shell: TWRP, OrangeFox, or Lineage recovery
-   with adb. `fastboot boot` of an image is enough.
+   with adb. `fastboot boot` of an image is enough. I use the OrangeFox
+   image from the [release](https://github.com/kurision/tissot-lineageos/releases/latest), repacked with the 6.18 kernel:
+   `fastboot boot OrangeFox-R12.0-tissot-6.18.img`.
 3. Install `tissot-gpt-to-<layout>.zip`, or from adb:
 
    ```sh

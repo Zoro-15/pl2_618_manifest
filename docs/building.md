@@ -158,7 +158,8 @@ them, and Format Data once when you first switch between key sets.
 
 **First time, after repartitioning:** follow *8. Flash sequence as
 performed* in [dynamic-partitions.md](dynamic-partitions.md). In short: boot
-the 6.18 OrangeFox or the ROM's recovery, flash the zip, then Format Data.
+the 6.18 OrangeFox ([release](https://github.com/kurision/tissot-lineageos/releases/latest)) or the ROM's recovery, flash the zip,
+then Format Data.
 
 **Updates:** copy the zip to `/sdcard/Download` and use **Settings → System →
 Updater → Local update**. It installs to the inactive slot as a Virtual A/B
