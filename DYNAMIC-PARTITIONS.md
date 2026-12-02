@@ -19,7 +19,7 @@ flash sequence, and a checklist for doing the same on another device.
 The zips used on this phone (sections 4 and 8) only accept the exact table
 they were written for. If you have a Mi A1 and want the same result, or want
 to go back, use the generic partition tool in
-`~/development/kernel/tissot_partition_tool/`. It's one script, with one
+[`partition-tool/`](partition-tool/README.md) in this repo. It's one script, with one
 recovery zip per target layout:
 
 | Zip | Layout |
