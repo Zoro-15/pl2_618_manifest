@@ -1,142 +1,190 @@
 #!/usr/bin/env bash
 #
-# Stage a finished 6.18 port kernel build into the LineageOS tree as a
-# prebuilt kernel.
+# SPDX-FileCopyrightText: 2026 Zoro-15
+# SPDX-License-Identifier: Apache-2.0
 #
-#   usage: stage-kernel.sh <run-name> [lineage-tree]
+# Stage a CI-built or local 6.18 PL2 kernel bundle into the LineageOS tree as
+# a prebuilt kernel while keeping TARGET_KERNEL_SOURCE for UAPI header export.
 #
-#   KERNEL_REPO     the 6.18 port kernel tree
-#                   (default: ~/development/kernel/ack-kgsl-618)
-#   FIRMWARE_DIR    directory with the firmware the kernel loads before
-#                   /vendor mounts (ADSP, Venus, WCNSS images and wlan/).
-#                   Copy it from your phone, see docs/building.md.
-#   FIRMWARE_IMAGE  instead of FIRMWARE_DIR: a boot image whose ramdisk
-#                   /lib/firmware is copied (default, when neither is set:
-#                   the port's boot-run618-87.img)
+#   usage: stage-kernel.sh <artifacts-dir-or-archive> [lineage-tree]
 #
-#     run-name      a build-kernel.sh run with status=0, for example
-#                   usb-resume-fix or run618-87. Its image comes from
-#                   porting/artifacts/snapshot60/kdir-<run>/ and its modules
-#                   (dependencies already resolved, in load order) from
-#                   modules-<run>/, so image and modules always match.
-#     lineage-tree  default: ~/android/lineageos
+#   artifacts-dir-or-archive
+#                   Directory (e.g., extracted GitHub Actions rom-staging
+#                   artifact) or .tar.gz/.tgz/.tar.xz/.zip containing:
+#                     - Image.gz-dtb
+#                     - optional sdm630-nokia-pl2.dtb
+#                     - optional modules/*.ko and modules.load
+#   lineage-tree    default: ~/android/lineageos
+#   KERNEL_REPO     optional local kernel checkout (recorded in STAGED)
+#   FIRMWARE_DIR    optional extra firmware directory staged into recovery
+#                   ramdisk /lib/firmware (only if needed before /vendor mounts)
 #
-# Writes device/xiaomi/tissot-kernel/ in the Lineage tree:
-#   Image.gz-dtb         the kernel with the appended DTB
-#   modules/*.ko         the run's modules
-#   modules.load         module names in load order, for BOARD_VENDOR_KERNEL_MODULES_LOAD
-#   firmware/            the ramdisk /lib/firmware of FIRMWARE_IMAGE
-#   BoardConfigKernel.mk included from tissot/BoardConfig.mk
-#   kernel.mk            product makefile, included from tissot/device.mk
-#   STAGED               which run and which hashes were staged
+# Writes device/nokia/PL2-kernel/ in the Lineage tree:
+#   Image.gz-dtb         the kernel with the appended PL2 DTB
+#   modules/*.ko         loadable vendor kernel modules (if any)
+#   modules.load         module names in load order
+#   BoardConfigKernel.mk included from device/nokia/PL2/BoardConfig.mk
+#   kernel.mk            included from device/nokia/PL2/device.mk
+#   STAGED               staging provenance and SHA-256 checksums
 set -euo pipefail
 
-KERNEL_REPO=${KERNEL_REPO:-$HOME/development/kernel/ack-kgsl-618}
-SNAP=$KERNEL_REPO/porting/artifacts/snapshot60
-RUN=${1:?usage: stage-kernel.sh <run-name> [lineage-tree]}
+SRC=${1:?usage: stage-kernel.sh <artifacts-dir-or-archive> [lineage-tree]}
 LOS=${2:-$HOME/android/lineageos}
-[ -d "$LOS/device/xiaomi/tissot" ] || { echo "error: no Lineage tree at $LOS" >&2; exit 1; }
+[ -d "$LOS/device/nokia/PL2" ] || { echo "error: no PL2 Lineage tree at $LOS" >&2; exit 1; }
 
-status=$SNAP/$RUN-build.status
-grep -qx 'status=0' "$status" 2>/dev/null || { echo "error: $status missing or not status=0" >&2; exit 1; }
-image=$SNAP/kdir-$RUN/Image.gz-dtb
-mods=$SNAP/modules-$RUN
-[ -s "$image" ] || { echo "error: no $image" >&2; exit 1; }
-[ -s "$mods/load-order" ] || { echo "error: no $mods/load-order" >&2; exit 1; }
+tmpdir=""
+cleanup() {
+	if [ -n "$tmpdir" ]; then
+		rm -rf "$tmpdir"
+	fi
+}
+trap cleanup EXIT
 
-dest=$LOS/device/xiaomi/tissot-kernel
+if [ -f "$SRC" ]; then
+	tmpdir=$(mktemp -d)
+	case "$SRC" in
+		*.tar.gz|*.tgz) tar -xzf "$SRC" -C "$tmpdir" ;;
+		*.tar.xz)       tar -xJf "$SRC" -C "$tmpdir" ;;
+		*.tar)          tar -xf "$SRC" -C "$tmpdir" ;;
+		*.zip)          unzip -q "$SRC" -d "$tmpdir" ;;
+		*) echo "error: unsupported archive format: $SRC" >&2; exit 1 ;;
+	esac
+	src_dir="$tmpdir"
+elif [ -d "$SRC" ]; then
+	src_dir="$SRC"
+else
+	echo "error: missing artifacts path: $SRC" >&2; exit 1
+fi
+
+image=""
+for cand in "$src_dir/Image.gz-dtb" "$src_dir/arch/arm64/boot/Image.gz-dtb"; do
+	if [ -s "$cand" ]; then
+		image="$cand"
+		break
+	fi
+done
+if [ -z "$image" ]; then
+	found_img=$(find "$src_dir" -maxdepth 3 -name Image.gz-dtb -type f 2>/dev/null | head -n 1 || true)
+	if [ -n "$found_img" ] && [ -s "$found_img" ]; then
+		image="$found_img"
+	fi
+fi
+[ -n "$image" ] && [ -s "$image" ] || { echo "error: Image.gz-dtb not found under $SRC" >&2; exit 1; }
+root_dir=$(dirname "$image")
+
+dest="$LOS/device/nokia/PL2-kernel"
 rm -rf "$dest.new"
 mkdir -p "$dest.new/modules"
 cp "$image" "$dest.new/Image.gz-dtb"
-cp "$mods"/*.ko "$dest.new/modules/"
 
-# load-order may hold comments and an "@late <seconds>" marker; the
-# Android loader takes plain names, in order.
-grep -vE '^\s*(#|@|$)' "$mods/load-order" > "$dest.new/modules.load"
-while read -r m; do
-	[ -f "$dest.new/modules/$m" ] || { echo "error: $m in load-order but not staged" >&2; exit 1; }
-done < "$dest.new/modules.load"
+for dtb_cand in \
+	"$root_dir/sdm630-nokia-pl2.dtb" \
+	"$src_dir/sdm630-nokia-pl2.dtb" \
+	"$src_dir/arch/arm64/boot/dts/qcom/sdm630-nokia-pl2.dtb"; do
+	if [ -s "$dtb_cand" ]; then
+		cp "$dtb_cand" "$dest.new/sdm630-nokia-pl2.dtb"
+		break
+	fi
+done
 
-# Firmware that probes request before /vendor is mounted (ADSP, Venus,
-# WCNSS, the WLAN NV). Either a directory (FIRMWARE_DIR) or the ramdisk of a
-# known-good port boot image (FIRMWARE_IMAGE).
+mod_dir=""
+for d in "$root_dir/modules" "$src_dir/modules"; do
+	if [ -d "$d" ]; then
+		mod_dir="$d"
+		break
+	fi
+done
+
+ko_count=0
+if [ -n "$mod_dir" ]; then
+	while IFS= read -r -d '' ko; do
+		cp "$ko" "$dest.new/modules/"
+		ko_count=$((ko_count + 1))
+	done < <(find "$mod_dir" -name '*.ko' -type f -print0)
+fi
+
+load_file=""
+for lf in "$root_dir/modules.load" "$src_dir/modules.load" "${mod_dir:+$mod_dir/modules.load}" "$root_dir/load-order"; do
+	if [ -n "$lf" ] && [ -f "$lf" ]; then
+		load_file="$lf"
+		break
+	fi
+done
+
+if [ -n "$load_file" ]; then
+	grep -vE '^[[:space:]]*(#|@|$)' "$load_file" | sed 's|.*/||' > "$dest.new/modules.load" || true
+	while IFS= read -r m; do
+		[ -n "$m" ] || continue
+		[ -f "$dest.new/modules/$m" ] || { echo "error: $m in modules.load but not staged" >&2; exit 1; }
+	done < "$dest.new/modules.load"
+elif [ "$ko_count" -gt 0 ]; then
+	echo "error: staged $ko_count modules without modules.load" >&2
+	exit 1
+else
+	: > "$dest.new/modules.load"
+fi
+
 if [ -n "${FIRMWARE_DIR:-}" ]; then
-	fw_source=$FIRMWARE_DIR
-	for f in adsp.mdt venus.mdt wcnss.mdt; do
-		[ -s "$FIRMWARE_DIR/$f" ] || { echo "error: no $f in $FIRMWARE_DIR" >&2; exit 1; }
-	done
+	[ -d "$FIRMWARE_DIR" ] || { echo "error: FIRMWARE_DIR missing: $FIRMWARE_DIR" >&2; exit 1; }
 	mkdir -p "$dest.new/firmware"
 	cp -R "$FIRMWARE_DIR"/. "$dest.new/firmware/"
-	echo "firmware: $(find "$dest.new/firmware" -type f | wc -l) files from $FIRMWARE_DIR"
+	{
+		echo "# SPDX-FileCopyrightText: 2026 Zoro-15"
+		echo "# SPDX-License-Identifier: Apache-2.0"
+		echo "#"
+		echo "# Generated by stage-kernel.sh: optional early firmware for boot ramdisk."
+		echo "PRODUCT_COPY_FILES += \\"
+		(cd "$dest.new/firmware" && find . -type f | sort | sed 's|^\./||') | while IFS= read -r f; do
+			echo "    device/nokia/PL2-kernel/firmware/$f:\$(TARGET_COPY_OUT_RECOVERY)/root/lib/firmware/$f \\"
+		done
+		echo ""
+	} > "$dest.new/kernel.mk"
+	fw_source="$FIRMWARE_DIR"
 else
-fw_image=${FIRMWARE_IMAGE:-$SNAP/boot-run618-87.img}
-fw_source=$(basename "$fw_image")
-[ -s "$fw_image" ] || { echo "error: no $fw_image (set FIRMWARE_DIR)" >&2; exit 1; }
-python3 -I - "$fw_image" "$dest.new/firmware" <<'PY'
-import gzip, os, struct, sys
-img, out = sys.argv[1], sys.argv[2]
-d = open(img, 'rb').read()
-if d[:8] != b'ANDROID!':
-    sys.exit(f'{img}: not an Android boot image')
-ks, _, rs, _, _, _, _, page, ver = struct.unpack_from('<9I', d, 8)
-if ver > 2:
-    sys.exit(f'{img}: unsupported header v{ver}')
-off = page + (ks + page - 1) // page * page
-cpio, pos, n = gzip.decompress(d[off:off + rs]), 0, 0
-while True:
-    h = cpio[pos:pos + 110]
-    if h[:6] != b'070701':
-        sys.exit('bad cpio record')
-    mode, size, nsz = int(h[14:22], 16), int(h[54:62], 16), int(h[94:102], 16)
-    name = cpio[pos + 110:pos + 110 + nsz - 1].decode()
-    pos = (pos + 110 + nsz + 3) & ~3
-    data = cpio[pos:pos + size]
-    pos = (pos + size + 3) & ~3
-    if name == 'TRAILER!!!':
-        break
-    if name.startswith('lib/firmware/') and mode & 0o170000 == 0o100000:
-        path = os.path.join(out, name[len('lib/firmware/'):])
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        open(path, 'wb').write(data)
-        n += 1
-if not n:
-    sys.exit(f'{img}: no lib/firmware in the ramdisk')
-print(f'firmware: {n} files from {os.path.basename(img)}')
-PY
+	cat > "$dest.new/kernel.mk" <<'EOF'
+# SPDX-FileCopyrightText: 2026 Zoro-15
+# SPDX-License-Identifier: Apache-2.0
+#
+# Generated by stage-kernel.sh. No extra early ramdisk firmware was staged.
+EOF
+	fw_source="none"
+fi
+
+cat > "$dest.new/BoardConfigKernel.mk" <<'EOF'
+# SPDX-FileCopyrightText: 2026 Zoro-15
+# SPDX-License-Identifier: Apache-2.0
+#
+# Generated by stage-kernel.sh. The 6.18 hybrid kernel is built outside the
+# Android build (it requires Rust for ashmem.rs) and used as a prebuilt.
+# TARGET_KERNEL_SOURCE stays set so UAPI headers are exported from the same tree.
+KERNEL_PREBUILT_DIR := device/nokia/PL2-kernel
+TARGET_FORCE_PREBUILT_KERNEL := true
+TARGET_PREBUILT_KERNEL := $(KERNEL_PREBUILT_DIR)/Image.gz-dtb
+TARGET_KERNEL_SOURCE := kernel/nokia/sdm630
+BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(KERNEL_PREBUILT_DIR)/modules/*.ko)
+BOARD_VENDOR_KERNEL_MODULES_LOAD := $(strip $(shell cat $(KERNEL_PREBUILT_DIR)/modules.load))
+EOF
+
+if [ -n "${FIRMWARE_DIR:-}" ]; then
+	echo "BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true" >> "$dest.new/BoardConfigKernel.mk"
 fi
 
 {
-	echo "# Generated by stage-kernel.sh: firmware the 6.18 kernel loads before"
-	echo "# /vendor mounts, in the boot ramdisk (BOARD_USES_RECOVERY_AS_BOOT)."
-	echo "PRODUCT_COPY_FILES += \\"
-	(cd "$dest.new/firmware" && find . -type f | sort | sed 's|^\./||') | while read -r f; do
-		echo "    device/xiaomi/tissot-kernel/firmware/$f:\$(TARGET_COPY_OUT_RECOVERY)/root/lib/firmware/$f \\"
-	done
-	echo ""
-} > "$dest.new/kernel.mk"
-
-cat > "$dest.new/BoardConfigKernel.mk" <<'EOF'
-# Generated by stage-kernel.sh. The 6.18 port kernel is built outside the
-# Android build (it needs Rust) and used as a prebuilt. TARGET_KERNEL_SOURCE
-# stays set so the uapi headers are generated from the same tree.
-KERNEL_PREBUILT_DIR := device/xiaomi/tissot-kernel
-TARGET_FORCE_PREBUILT_KERNEL := true
-TARGET_PREBUILT_KERNEL := $(KERNEL_PREBUILT_DIR)/Image.gz-dtb
-BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(KERNEL_PREBUILT_DIR)/modules/*.ko)
-BOARD_VENDOR_KERNEL_MODULES_LOAD := $(strip $(shell cat $(KERNEL_PREBUILT_DIR)/modules.load))
-# The ramdisk firmware (kernel.mk) includes ELF images such as wcnss.mdt,
-# copied as plain files.
-BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
-EOF
-
-{
-	echo "run=$RUN"
-	echo "kernel_repo_head_at_staging=$(git -C "$KERNEL_REPO" rev-parse --short=12 HEAD)"
+	echo "source=$SRC"
+	if [ -n "${KERNEL_REPO:-}" ] && [ -d "${KERNEL_REPO}/.git" ]; then
+		echo "kernel_repo_head_at_staging=$(git -C "$KERNEL_REPO" rev-parse --short=12 HEAD)"
+	fi
 	echo "staged=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	echo "firmware_source=$fw_source"
-	(cd "$dest.new" && sha256sum Image.gz-dtb modules/*.ko)
+	(
+		cd "$dest.new"
+		sha256sum Image.gz-dtb
+		if [ "$ko_count" -gt 0 ]; then
+			sha256sum modules/*.ko
+		fi
+	)
 } > "$dest.new/STAGED"
 
 rm -rf "$dest"
 mv "$dest.new" "$dest"
-echo "staged $RUN into $dest ($(wc -l < "$dest/modules.load") modules in load order)"
+echo "staged PL2 6.18 kernel into $dest ($ko_count modules, $(wc -l < "$dest/modules.load") in modules.load)"
